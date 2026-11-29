@@ -1,6 +1,9 @@
 {
   "name": "1.0",
   "version": "1.0.0",
+  "engines": {
+    "node": "24.x"
+  },
   "main": "server.js",
   "scripts": {
     "generate": "prisma generate --schema prisma/schema.prisma",
@@ -12,7 +15,7 @@
   "license": "ISC",
   "description": "",
   "dependencies": {
-    "@distube/ytdl-core": "^4.16.12",
+    "@distube/ytdl-core": "^5.2.1",
     "@google/generative-ai": "^0.24.1",
     "@openrouter/sdk": "^0.12.79",
     "@prisma/adapter-mariadb": "^7.4.0",
@@ -23,8 +26,7 @@
     "express": "^5.2.1",
     "jsonwebtoken": "^9.0.3",
     "pg": "^8.23.0",
-    "prisma": "^6.19.3",
-    "youtube-dl-exec": "^3.1.15"
+    "prisma": "^6.19.3"
   },
   "devDependencies": {
     "@types/node": "^24.13.4",

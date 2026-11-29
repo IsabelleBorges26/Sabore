@@ -3017,7 +3017,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const isWinner = String(user.id) === String(resultado.usuarioId);
     if (!isWinner) return;
 
-    // Evita exibir repetidamente se o usuário já viu permanentemente
+    // A chave é específica do evento e da conta vencedora; registrar antes de abrir evita reaparições.
     const celebrationSeenKey = `sabore_winner_celebrated_ev_${eventData.id || currentEventId}_u_${user.id}`;
     if (localStorage.getItem(celebrationSeenKey) || sessionStorage.getItem(celebrationSeenKey)) return;
 
@@ -3037,6 +3037,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Dispara chuva de confetes animados
     generateConfetti('celebration-confetti');
 
+    localStorage.setItem(celebrationSeenKey, 'true');
     modal.style.display = 'flex';
     modal.classList.add('open');
 
@@ -3046,7 +3047,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const dismissCelebration = () => {
       modal.classList.remove('open');
       modal.style.display = 'none';
-      localStorage.setItem(celebrationSeenKey, 'true');
       sessionStorage.setItem(celebrationSeenKey, 'true');
     };
 

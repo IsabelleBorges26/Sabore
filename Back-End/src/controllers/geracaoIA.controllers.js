@@ -1,5 +1,7 @@
 const prisma = require("../data/prisma");
 const { MODELS } = require("../services/openrouterModels");
+// A análise por foto usa exclusivamente os modelos gratuitos definidos no serviço.
+const PHOTO_VISION_MODELS = MODELS;
 const systemPrompt = `Você é o Chef Saboré IA. Responda exclusivamente com JSON válido, sem Markdown ou texto fora do objeto.
 Para conversa, use isRecipe:false e preencha apenas message. Para uma receita solicitada explicitamente, use isRecipe:true e siga este formato:
 {"isRecipe":true,"message":"","title":"","description":"","ingredients":[""],"steps":[""],"time":0,"difficulty":"Fácil","category":""}
@@ -268,28 +270,30 @@ const analisarFoto = async (req, res) => {
         const sdk = await import("@openrouter/sdk");
         const openrouter = new sdk.OpenRouter({ apiKey: process.env.OPENROUTER_API_KEY });
         const jsonSchema = `{
-  "title": "Nome completo e descritivo do prato em português (ex: Bolo de Cenoura com Cobertura de Chocolate)",
-  "dishName": "Nome curto do prato identificado seguido de exclamação (ex: Bolo de Cenoura Identificado!)",
+  "title": "Nome provável do prato em português, sem afirmar detalhes que não aparecem na imagem",
+  "dishName": "Nome curto do prato em português, sem exclamação",
   "detections": [
-    { "name": "Ingrediente principal visível em português", "percent": 97 },
-    { "name": "Segundo ingrediente principal", "percent": 93 },
-    { "name": "Terceiro ingrediente", "percent": 88 },
-    { "name": "Quarto ingrediente (se houver)", "percent": 83 }
+    { "name": "Componente visível", "role": "principal | acompanhamento | finalização" }
   ]
 }`;
         let content = null;
         let lastError = null;
         if (imageCaption) {
             console.log("[IA Vision] Enviando labels para Gemma via OpenRouter...");
-            const gemmaPrompt = `Você é um chef culinário especialista. Uma IA de visão computacional analisou uma foto de comida e identificou os seguintes rótulos em inglês: "${imageCaption}"
-Com base nesses rótulos, identifique com precisão o prato culinário e retorne EXCLUSIVAMENTE um objeto JSON válido, sem texto extra, sem markdown, sem blocos de código. Apenas o JSON bruto:
+            const gemmaPrompt = `Observe a imagem anexada diretamente; os rótulos automáticos são apenas pistas e podem estar errados: "${imageCaption}".
+Identifique o prato pela aparência e textura. Não afirme camarão sem corpo curvo segmentado visível, nem linguiça sem formato cilíndrico ou corte característico. Se a proteína não puder ser distinguida, use uma descrição genérica como "estrogonofe com molho cremoso" em vez de adivinhar.
+Liste apenas componentes alimentares visíveis, com role "principal", "acompanhamento" ou "finalização". Folhas presas a morangos fazem parte da fruta; ervas usadas só para decorar são finalização. Não inclua finalizações na receita, nem itens do prato, sombras, reflexos ou temperos invisíveis. Sem percentuais ou pontuações. Se não houver comida identificável, use title "Prato não identificado" e detections [].
+Responda em português e exclusivamente com JSON válido, sem markdown ou texto extra:
 ${jsonSchema}`;
-            for (const model of MODELS) {
+            for (const model of PHOTO_VISION_MODELS) {
                 try {
                     const response = await openrouter.chat.send({
                         chatRequest: {
                             model,
-                            messages: [{ role: "user", content: gemmaPrompt }]
+                            messages: [{ role: "user", content: [
+                                { type: "text", text: gemmaPrompt },
+                                { type: "image_url", image_url: { url: imageUrl } }
+                            ] }]
                         }
                     });
                     const parsed = parseJSONRecipe(extractModelContent(response));
@@ -305,9 +309,9 @@ ${jsonSchema}`;
         }
         if (!content) {
             console.log("[IA Vision] Fallback: enviando imagem diretamente para OpenRouter visão...");
-            const visionPrompt = `Você é um chef culinário especialista. Identifique o prato culinário na imagem e retorne EXCLUSIVAMENTE um objeto JSON válido, sem texto extra, sem markdown, sem blocos de código. Apenas o JSON bruto:
+            const visionPrompt = `Analise a imagem diretamente e identifique o prato em português pela aparência e textura. Não infira camarão sem corpo curvo segmentado visível, nem linguiça sem forma cilíndrica ou corte característico. Se a proteína estiver ambígua, descreva o prato sem adivinhar. Liste só componentes comestíveis visíveis e classifique como "principal", "acompanhamento" ou "finalização". Folhas do morango fazem parte da fruta; ervas usadas só para decorar são finalização e não devem virar ingrediente. Exclua louça, reflexos, sombras e temperos invisíveis. Não retorne percentuais. Se não houver comida identificável, use title "Prato não identificado" e detections []. Retorne só JSON:
 ${jsonSchema}`;
-            for (const model of MODELS) {
+            for (const model of PHOTO_VISION_MODELS) {
                 try {
                     console.log(`[IA Vision] Tentando modelo de visão: ${model}...`);
                     const fetchRes = await fetch("https://openrouter.ai/api/v1/chat/completions", {
@@ -369,22 +373,21 @@ ${jsonSchema}`;
             }
         }
 
-        if (!parsedData || typeof parsedData !== "object") {
-            const lines = content.split("\n").map(l => l.trim()).filter(Boolean);
-            const titleLine = lines.find(l => !l.startsWith("`") && !l.startsWith("{") && l.length > 3) || "Prato Culinário Identificado";
-            parsedData = {
-                title: titleLine.replace(/^#+\s*/, "").slice(0, 80),
-                dishName: `${titleLine.replace(/^#+\s*/, "").slice(0, 40)} Identificado!`,
-                detections: [
-                    { name: "Ingrediente Principal", percent: 92 },
-                    { name: "Tempero ou Acompanhamento", percent: 85 }
-                ]
-            };
-        }
+        if (!parsedData || typeof parsedData !== "object") throw new Error("A IA não retornou uma análise válida da imagem.");
 
         if (!parsedData.title && parsedData.dishName) parsedData.title = parsedData.dishName.replace(/!$/, "");
         if (!parsedData.dishName && parsedData.title) parsedData.dishName = `${parsedData.title} Identificado!`;
         if (!Array.isArray(parsedData.detections)) parsedData.detections = [];
+        parsedData.detections = parsedData.detections
+            .filter(item => item && typeof item.name === "string" && item.name.trim())
+            .slice(0, 6)
+            .map(item => {
+                const rawRole = String(item.role || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+                const role = ["finalizacao", "decoracao", "guarnicao", "garnish", "enfeite"].includes(rawRole)
+                    ? "finalização"
+                    : (["acompanhamento", "side"].includes(rawRole) ? "acompanhamento" : "principal");
+                return { name: item.name.trim().slice(0, 60), role };
+            });
 
         if (typeof req.consumirQuotaIA === "function") {
             await req.consumirQuotaIA().catch(e => console.error("[IA] Erro ao debitar uso:", e));
@@ -408,20 +411,21 @@ const gerarReceitaFoto = async (req, res) => {
         const restrictions = diet || "Nenhuma restrição";
         const portions = Number(servings) || 2;
         const detectedIngredients = Array.isArray(ingredientsList)
-            ? ingredientsList.map((item) => String(item).trim()).filter(Boolean).slice(0, 12)
+            ? ingredientsList.filter(item => item && item.role !== "finalização").map(item => String(item.name || item).trim()).filter(Boolean).slice(0, 12)
             : [];
         if (!detectedIngredients.length) {
             return res.status(400).json({ erro: "Nenhum ingrediente identificado para gerar a receita." });
         }
 
-        const systemInstruction = `Você é o Chef Saboré IA. Crie uma receita tecnicamente coerente com o prato identificado na foto.
-Respeite a restrição alimentar: ${restrictions}. Ajuste o rendimento para ${portions} porções.
-Os itens recebidos são apenas pistas visuais: complete somente com ingredientes clássicos, seguros e plausíveis para o prato.
-Use técnica adequada: bolo, massa, cobertura, chocolate e granulado devem ser batidos, misturados, assados ou derretidos; nunca grelhados. Para assados, inclua forno, temperatura e teste de ponto. Para outros pratos, não invente forno.
-Escreva etapas curtas, cronológicas e executáveis. Não use markdown, asteriscos ou blocos de código.
+        const systemInstruction = `Você é o Chef Saboré IA, responsável por transformar uma identificação visual em uma receita caseira confiável.
+Prato identificado: mantenha o mesmo tipo de preparo e a proteína identificada; não troque frango por camarão, linguiça ou outra proteína. Componentes enviados como finalização nunca são ingredientes da receita. Se o nome do prato e os componentes parecerem incompatíveis, use uma descrição genérica coerente e não invente uma proteína.
+Respeite integralmente a restrição alimentar: ${restrictions}. Verifique cada ingrediente contra todas as restrições antes de responder. Ajuste quantidades e rendimento para exatamente ${portions} porções.
+Liste quantidades e unidades realistas para cada ingrediente; use "a gosto" apenas para sal e temperos. Evite medidas vagas como "um pouco". Não inclua ingredientes redundantes nem itens incompatíveis com o prato.
+O preparo deve ser seguro, executável e estar em ordem cronológica, com tempos, temperaturas e sinais de ponto quando necessários. Use técnica correta para a receita: bolos e massas são batidos, misturados e assados; molhos são preparados separadamente quando necessário; não atribua técnicas incompatíveis. Não invente forno para pratos que não precisam dele.
+Retorne uma receita completa, mas concisa, com etapas claras e sem introdução promocional. Não use markdown, asteriscos ou blocos de código.
 Responda somente com JSON válido e com exatamente estas chaves: time, servings, difficulty, diet, ingredients, steps.
 Exemplo: {"time":40,"servings":2,"difficulty":"Médio","diet":"none","ingredients":["ingrediente"],"steps":["etapa"]}`;
-        const userInstruction = `Crie a receita em português para o prato "${String(dishName).trim()}". Pistas visuais identificadas: ${detectedIngredients.join(", ")}.`;
+        const userInstruction = `Crie a receita em português para o prato "${String(dishName).trim()}". Componentes comestíveis identificados: ${detectedIngredients.join(", ")}.`;
         const generatedContent = await generatePhotoRecipeContent(systemInstruction, userInstruction);
         const generatedJson = generatedContent.match(/\{[\s\S]*\}/);
         if (!generatedJson) {

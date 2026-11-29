@@ -425,7 +425,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const scannerLine = document.getElementById('scanner-line');
   const boundingBoxesContainer = document.getElementById('bounding-boxes-container');
   let visionAnalysisPromise = null;
-  function resizeImageIfNeeded(dataUrl, maxWidth = 512, maxHeight = 512) {
+  function resizeImageIfNeeded(dataUrl, maxWidth = 768, maxHeight = 768) {
     return new Promise((resolve) => {
       if (!dataUrl.startsWith('data:image/')) {
         resolve(dataUrl);
@@ -456,7 +456,7 @@ document.addEventListener('DOMContentLoaded', () => {
         canvas.height = height;
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', 0.7));
+        resolve(canvas.toDataURL('image/jpeg', 0.82));
       };
       img.onerror = () => {
         resolve(dataUrl);
@@ -592,19 +592,17 @@ document.addEventListener('DOMContentLoaded', () => {
     foodData.detections.forEach(det => {
       const item = document.createElement('div');
       item.className = 'detection-item';
-      item.innerHTML = `
-        <div class="detection-meta">
-          <span class="detection-name">${det.name}</span>
-          <span class="detection-percent">${det.percent}%</span>
-        </div>
-        <div class="detection-bar-bg">
-          <div class="detection-bar-fill" style="width: 0%;"></div>
-        </div>
-      `;
+      const meta = document.createElement('div');
+      meta.className = 'detection-meta';
+      const name = document.createElement('span');
+      name.className = 'detection-name';
+      name.textContent = det.name;
+      const role = document.createElement('span');
+      role.className = 'detection-percent';
+      role.textContent = ({ principal: 'Prato principal', acompanhamento: 'Acompanhamento', finalização: 'Decoração' })[det.role] || 'Componente';
+      meta.append(name, role);
+      item.append(meta);
       listContainer.appendChild(item);
-      setTimeout(() => {
-        item.querySelector('.detection-bar-fill').style.width = det.percent + '%';
-      }, 100);
     });
     updateCursorHoverListeners();
   }
@@ -647,7 +645,9 @@ document.addEventListener('DOMContentLoaded', () => {
       `;
       const recipeLogs = logsLog.querySelectorAll('.status-line');
       let currentStep = 0;
-      const ingredientsList = pageState.recipe.detections.map(d => d.name);
+      const ingredientsList = pageState.recipe.detections
+        .filter(d => d.role !== 'finalização')
+        .map(d => ({ name: d.name, role: d.role }));
       const recipePromise = new Promise((resolve, reject) => {
         generateRecipeWithOpenRouter(
           pageState.recipe.title,
@@ -703,22 +703,37 @@ document.addEventListener('DOMContentLoaded', () => {
     ingList.innerHTML = '';
     foodData.recipe.ingredients.forEach((ing, index) => {
       const li = document.createElement('li');
-      li.innerHTML = `
-        <label class="recipe-ingredient-item">
-          <div class="ingredient-chk-wrap">
-            <input type="checkbox" id="ing-chk-${index}">
-            <span class="chk-box-custom"></span>
-          </div>
-          <span class="ing-text-val">${ing}</span>
-        </label>
-      `;
+      const label = document.createElement('label');
+      const checkboxWrap = document.createElement('span');
+      const checkbox = document.createElement('input');
+      const checkboxVisual = document.createElement('span');
+      const ingredientText = document.createElement('span');
+      label.className = 'recipe-ingredient-item';
+      checkboxWrap.className = 'ingredient-chk-wrap';
+      checkbox.type = 'checkbox';
+      checkbox.id = `ing-chk-${index}`;
+      checkboxVisual.className = 'chk-box-custom';
+      ingredientText.className = 'ing-text-val';
+      ingredientText.textContent = ing;
+      checkbox.addEventListener('change', () => label.classList.toggle('checked', checkbox.checked));
+      checkboxWrap.append(checkbox, checkboxVisual);
+      label.append(checkboxWrap, ingredientText);
+      li.appendChild(label);
       ingList.appendChild(li);
     });
     const stepsList = document.getElementById('result-steps-list');
     stepsList.innerHTML = '';
-    foodData.recipe.steps.forEach(step => {
+    foodData.recipe.steps.forEach((step, index) => {
       const li = document.createElement('li');
-      li.textContent = step;
+      const number = document.createElement('span');
+      const text = document.createElement('span');
+      li.className = 'recipe-step-item';
+      number.className = 'recipe-step-number';
+      number.setAttribute('aria-hidden', 'true');
+      number.textContent = String(index + 1).padStart(2, '0');
+      text.className = 'recipe-step-text';
+      text.textContent = step;
+      li.append(number, text);
       stepsList.appendChild(li);
     });
     updateCursorHoverListeners();

@@ -157,6 +157,90 @@ if (importFlow) {
     importFlow.insertBefore(arrow, result);
   }
 }
+
+const recipeShowcase = document.querySelector('.import-result');
+if (recipeShowcase) {
+  const sampleRecipes = [
+    { title: 'Moqueca de banana-da-terra', time: '40 min', category: 'Vegana', servings: '4 porções', difficulty: 'Médio' },
+    { title: 'Escondidinho de carne-seca', time: '1 h 10', category: 'Carne-seca', servings: '6 porções', difficulty: 'Médio' },
+    { title: 'Bobó de camarão', time: '50 min', category: 'Frutos do mar', servings: '4 porções', difficulty: 'Médio' },
+    { title: 'Pão de queijo mineiro', time: '35 min', category: 'Vegetariano', servings: '30 unidades', difficulty: 'Fácil' }
+  ];
+  const title = recipeShowcase.querySelector('.recipe-title-text');
+  const dots = [...recipeShowcase.querySelectorAll('.recipe-dot')];
+  const fields = Object.fromEntries(
+    [...recipeShowcase.querySelectorAll('[data-recipe-field]')].map((field) => [field.dataset.recipeField, field])
+  );
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let activeRecipe = 0;
+  let rotationTimer;
+  let swapTimer;
+  let paused = false;
+
+  const renderRecipe = (index, animate = true) => {
+    activeRecipe = (index + sampleRecipes.length) % sampleRecipes.length;
+    const recipe = sampleRecipes[activeRecipe];
+    const update = () => {
+      title.textContent = recipe.title;
+      Object.entries(fields).forEach(([key, element]) => {
+        element.textContent = recipe[key];
+      });
+      dots.forEach((dot, dotIndex) => {
+        const selected = dotIndex === activeRecipe;
+        dot.classList.toggle('is-active', selected);
+        if (selected) dot.setAttribute('aria-current', 'true');
+        else dot.removeAttribute('aria-current');
+      });
+      recipeShowcase.classList.remove('is-changing');
+    };
+
+    if (!animate || reduceMotion.matches) {
+      window.clearTimeout(swapTimer);
+      update();
+      return;
+    }
+    window.clearTimeout(swapTimer);
+    recipeShowcase.classList.add('is-changing');
+    swapTimer = window.setTimeout(update, 180);
+  };
+
+  const scheduleRotation = () => {
+    window.clearTimeout(rotationTimer);
+    if (paused || document.hidden || reduceMotion.matches) return;
+    rotationTimer = window.setTimeout(() => {
+      renderRecipe(activeRecipe + 1);
+      scheduleRotation();
+    }, 5200);
+  };
+
+  dots.forEach((dot) => {
+    dot.addEventListener('click', () => {
+      renderRecipe(Number(dot.dataset.recipeIndex));
+      scheduleRotation();
+    });
+  });
+  recipeShowcase.addEventListener('mouseenter', () => {
+    paused = true;
+    window.clearTimeout(rotationTimer);
+  });
+  recipeShowcase.addEventListener('mouseleave', () => {
+    paused = false;
+    scheduleRotation();
+  });
+  recipeShowcase.addEventListener('focusin', () => {
+    paused = true;
+    window.clearTimeout(rotationTimer);
+  });
+  recipeShowcase.addEventListener('focusout', (event) => {
+    if (!recipeShowcase.contains(event.relatedTarget)) {
+      paused = false;
+      scheduleRotation();
+    }
+  });
+  document.addEventListener('visibilitychange', scheduleRotation);
+  scheduleRotation();
+}
+
 document.querySelectorAll('.feature-card').forEach(card => {
   card.addEventListener('mousemove', (e) => {
     const rect = card.getBoundingClientRect();

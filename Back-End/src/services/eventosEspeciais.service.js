@@ -78,12 +78,13 @@ function carregarStoreEventos() {
       if (!Array.isArray(store.participantes)) store.participantes = [];
       const pilot = store.eventos?.find(evento => evento.id === 3 && evento.temporario);
       if (pilot) pilot.regras = EVENTOS_INICIAIS[2].regras;
+      if (removerEventosExpirados(store)) salvarStoreEventos(store);
       return store;
     }
   } catch (err) {
     console.warn("[EventosStore] Aviso ao ler store:", err.message);
   }
-  return {
+  const store = {
     eventos: EVENTOS_INICIAIS,
     participantes: [], // { eventoId, usuarioId, createdAt }
     entradas: [], // { id, eventoId, usuarioId, receitaId, status: 'APROVADA', createdAt }
@@ -91,6 +92,23 @@ function carregarStoreEventos() {
     denuncias: [],// { id, eventoId, entradaId, usuarioId, motivo, createdAt }
     auditoria: [] // { id, adminId, acao, alvoTipo, alvoId, detalhes, createdAt }
   };
+  removerEventosExpirados(store);
+  return store;
+}
+
+// Eventos ficam disponíveis por sete dias após o resultado ser divulgado.
+function removerEventosExpirados(store, agora = new Date()) {
+  if (!Array.isArray(store.eventos)) store.eventos = [];
+  const expirados = new Set(store.eventos.filter(evento => {
+    const encerramento = evento.resultadoDivulgadoEm || evento.votacaoEncerraEm || evento.encerraEm;
+    const timestamp = new Date(encerramento).getTime();
+    return Number.isFinite(timestamp) && agora.getTime() >= timestamp + 7 * 24 * 60 * 60 * 1000;
+  }).map(evento => Number(evento.id)));
+  if (!expirados.size) return false;
+
+  store.eventos = store.eventos.filter(evento => !expirados.has(Number(evento.id)));
+  console.info(`[Eventos] Eventos expirados removidos: ${[...expirados].join(", ")}`);
+  return true;
 }
 
 function salvarStoreEventos(data) {

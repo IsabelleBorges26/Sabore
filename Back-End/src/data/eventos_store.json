@@ -41,36 +41,6 @@
       "resultadoConfirmado": false,
       "vencedor": null,
       "tema": "reveillon"
-    },
-    {
-      "id": 3,
-      "titulo": "Evento Piloto Saboré — Competição e Votação",
-      "descricao": "Evento temporário para testar publicações, inscrições de receitas, votação comunitária e apresentação do resultado.",
-      "hashtag": "#PilotoSabore2026",
-      "bannerUrl": "https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=1200&q=80",
-      "comecaEm": "2026-11-18T00:00:00.000-03:00",
-      "encerraEm": "2026-11-25T23:59:59.999-03:00",
-      "inscricoesIniciaEm": "2026-11-18T00:00:00.000-03:00",
-      "inscricoesEncerraEm": "2026-11-17T23:59:59.999-03:00",
-      "votacaoIniciaEm": "2026-11-18T00:00:00.000-03:00",
-      "votacaoEncerraEm": "2026-11-18T15:35:00.000-03:00",
-      "resultadoDivulgadoEm": "2026-11-18T15:35:01.000-03:00",
-      "emblema": "Piloto Saboré 2026",
-      "emblemaImg": "/assets/Emblemas/EMBLEMA.jpg",
-      "regras": "Crie uma receita exclusiva para o evento. Ela aparece apenas no feed das receitas concorrentes. Você pode substituí-la durante as inscrições. Na votação, cada participante vota uma vez e não pode votar na própria receita. A mais votada vence; em caso de empate, vale a inscrição aprovada primeiro.",
-      "status": "ENCERRADO",
-      "resultadoConfirmado": true,
-      "vencedor": {
-        "usuarioId": 6,
-        "receitaId": -1795011619210,
-        "receitaTitulo": "Panetone caseiro",
-        "autorNome": "Paulo Moratorio",
-        "votos": 2,
-        "confirmadoEm": "2026-11-18T18:35:04.492Z"
-      },
-      "temporario": true,
-      "tema": "piloto",
-      "exibicaoDestaqueAte": "2026-11-25T23:59:59.999-03:00"
     }
   ],
   "participantes": [

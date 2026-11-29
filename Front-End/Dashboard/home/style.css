@@ -1874,3 +1874,28 @@ a {
     gap: 12px;
   }
 }
+
+/* Mobile usability: shared dashboard shell */
+@media (max-width: 600px) {
+  :root { --navbar-height: 66px; }
+  html, body { overflow-x: hidden; }
+  .dashboard-container { width: 100%; max-width: 100vw; height: 100dvh; min-height: 0; }
+  .main-content { width: 100%; min-width: 0; }
+  .navbar { flex: 0 0 var(--navbar-height); min-width: 0; gap: 8px; padding-inline: 12px; }
+  .navbar-left { flex: 1 1 auto; min-width: 0; gap: 8px; }
+  .hamburger-btn { display: inline-flex; flex: 0 0 40px; width: 40px; height: 40px; align-items: center; justify-content: center; }
+  .nav-welcome-text { min-width: 0; overflow: hidden; }
+  .nav-welcome-text h2 { overflow: hidden; font-size: 1rem; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+  .nav-welcome-text p { display: none; }
+  .navbar-right { flex: 0 0 auto; gap: 6px; margin-left: 0; }
+  .navbar-right .user-meta, .navbar-right .dropdown-arrow { display: none; }
+  .user-profile-badge { gap: 0; padding: 4px; border-color: transparent; background: transparent; }
+  .nav-action-btn { width: 38px; height: 38px; flex: 0 0 38px; }
+  .dashboard-body { flex: 1 1 auto; min-width: 0; padding: 16px 14px max(24px, env(safe-area-inset-bottom)); overflow-x: hidden; }
+  .dashboard-body :is(input, select, textarea) { min-width: 0; font-size: 16px; }
+  .dashboard-body :is(button, a, [role="button"]) { touch-action: manipulation; }
+  .dashboard-body img { max-width: 100%; }
+  .quick-actions-bar { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+}@media (max-width: 600px) {
+  .quick-action-card { min-height: 84px; }
+}

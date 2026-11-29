@@ -223,3 +223,10 @@ footer { background: rgba(0,0,0,0.3); border-top: 1px solid rgba(242,244,243,0.0
   .values-grid { grid-template-columns: 1fr; }
   .footer-inner { grid-template-columns: 1fr; }
 }
+
+/* Mobile viewport and touch target refinements */
+@media (max-width: 600px) {
+  html, body { max-width: 100%; overflow-x: hidden; }
+  input, select, textarea { font-size: 16px; }
+  button, .button { min-height: 44px; touch-action: manipulation; }
+}

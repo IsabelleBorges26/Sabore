@@ -1,8 +1,16 @@
-const youtubeDl = require("youtube-dl-exec");
 const { MODELS } = require("../services/openrouterModels");
 
 const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 const MAX_TRANSCRIPT_CHARS = 6000;
+let youtubeClient;
+let youtubeModulePromise;
+
+const getYouTubeClient = async () => {
+    youtubeModulePromise ||= import("@distube/ytdl-core");
+    const youtubeModule = await youtubeModulePromise;
+    youtubeClient ||= new youtubeModule.Ytdl();
+    return youtubeModule;
+};
 
 const extractYouTubeId = (input) => {
     try {
@@ -102,65 +110,75 @@ const getYouTubeTranscript = async (videoId) => {
     return reduceTranscript(transcript);
 };
 
-const downloadYouTubeAudio = (url) => new Promise((resolve, reject) => {
-    let settled = false;
-    let totalBytes = 0;
-    let stderrBytes = 0;
-    const chunks = [];
-    const stderrChunks = [];
-    const finish = (error, audio) => {
-        if (settled) return;
-        settled = true;
+const downloadYouTubeAudio = async (url) => {
+    const youtubeModule = await getYouTubeClient();
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 110000);
+
+    try {
+        const info = await youtubeClient.getInfo(url, { signal: controller.signal });
+        const format = youtubeModule.chooseFormat(info.formats, {
+            quality: youtubeModule.Quality.HighestAudio,
+            filter: { hasAudio: true, hasVideo: false }
+        });
+        const stream = youtubeClient.download(info, {
+            format,
+            highWaterMark: 1 << 20,
+            signal: controller.signal
+        });
+
+        return await new Promise((resolve, reject) => {
+            let settled = false;
+            let ended = false;
+            let totalBytes = 0;
+            const chunks = [];
+            const finish = (error, audio) => {
+                if (settled) return;
+                settled = true;
+                if (error) reject(error);
+                else resolve(audio);
+            };
+
+            stream.on("data", (chunk) => {
+                totalBytes += chunk.length;
+                if (totalBytes > MAX_AUDIO_BYTES) {
+                    const error = new Error("O áudio excede o limite de 25 MB para transcrição. Use um vídeo mais curto.");
+                    stream.destroy(error);
+                    finish(error);
+                    return;
+                }
+                chunks.push(chunk);
+            });
+            stream.once("error", (error) => {
+                finish(controller.signal.aborted
+                    ? new Error("O download do áudio demorou demais.")
+                    : error);
+            });
+            stream.once("end", () => {
+                ended = true;
+                if (!totalBytes) return finish(new Error("O áudio do vídeo está vazio."));
+
+                const mimeType = (format.mimeType || "audio/webm").split(";")[0];
+                const extension = mimeType === "audio/mp4" ? "m4a" : (mimeType.split("/")[1] || "webm");
+                finish(null, {
+                    audio: Buffer.concat(chunks),
+                    mimeType,
+                    filename: `audio.${extension}`
+                });
+            });
+            stream.once("close", () => {
+                if (!ended) finish(new Error("O download do áudio foi encerrado antes de terminar."));
+            });
+        });
+    } catch (error) {
+        if (controller.signal.aborted) {
+            throw new Error("O download do áudio demorou demais.");
+        }
+        throw error;
+    } finally {
         clearTimeout(timeout);
-        if (error) reject(error);
-        else resolve(audio);
-    };
-    const options = {
-        output: "-",
-        // Alguns vídeos não oferecem um formato somente de áudio para todos os clientes.
-        // Prefere áudio isolado e aceita um formato combinado com áudio como fallback.
-        format: "bestaudio/best[acodec!=none]",
-        noPlaylist: true,
-        quiet: true,
-        noWarnings: true
-    };
-    if (process.env.YOUTUBE_COOKIES_PATH) {
-        options.cookies = process.env.YOUTUBE_COOKIES_PATH;
     }
-
-    const stream = youtubeDl.exec(url, options, { windowsHide: true });
-    const timeout = setTimeout(() => {
-        stream.kill("SIGKILL");
-        finish(new Error("O download do áudio demorou demais."));
-    }, 110000);
-
-    stream.stdout.on("data", (chunk) => {
-        totalBytes += chunk.length;
-        if (totalBytes > MAX_AUDIO_BYTES) {
-            stream.kill("SIGKILL");
-            finish(new Error("O áudio excede o limite de 25 MB para transcrição. Use um vídeo mais curto."));
-            return;
-        }
-        chunks.push(chunk);
-    });
-    stream.stderr.on("data", (chunk) => {
-        if (stderrBytes < 4096) {
-            const kept = chunk.subarray(0, 4096 - stderrBytes);
-            stderrChunks.push(kept);
-            stderrBytes += kept.length;
-        }
-    });
-    stream.once("error", (error) => finish(error));
-    stream.once("close", (code) => {
-        if (settled) return;
-        if (code !== 0) {
-            const detail = Buffer.concat(stderrChunks).toString("utf8");
-            return finish(new Error(detail || `O yt-dlp encerrou com código ${code}.`));
-        }
-        if (!totalBytes) return finish(new Error("O áudio do vídeo está vazio."));
-        finish(null, Buffer.concat(chunks));
-    });
-});
+};
 
 const transcribeYouTubeAudio = async (url) => {
     if (!process.env.GROQ_API_KEY) {
@@ -168,10 +186,10 @@ const transcribeYouTubeAudio = async (url) => {
     }
 
     try {
-        const audio = await downloadYouTubeAudio(url);
+        const { audio, mimeType, filename } = await downloadYouTubeAudio(url);
 
         const form = new FormData();
-        form.append("file", new Blob([audio]), "audio.webm");
+        form.append("file", new Blob([audio], { type: mimeType }), filename);
         form.append("model", "whisper-large-v3-turbo");
         form.append("language", "pt");
         form.append("response_format", "json");
