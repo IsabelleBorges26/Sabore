@@ -196,30 +196,38 @@ const api = {
         if (token) {
             options.headers["Authorization"] = `Bearer ${token}`;
         }
+        let response;
         try {
-            const response = await fetch(url, options);
-            if (response.status === 401) {
-                api.clearSession();
-                if (window.location.pathname.includes("/Dashboard/")) {
-                    window.location.href = "../../login/index.html";
-                } else {
-                    window.dispatchEvent(new Event("sabore:session-changed"));
-                }
-                const errData = await response.json().catch(() => ({}));
-                throw new Error(errData.erro || "Não autorizado.");
-            }
-            if (!response.ok) {
-                const errData = await response.json().catch(() => ({}));
-                const errMsg = errData.detalhe ? `${errData.erro} Detalhe: ${errData.detalhe}` : (errData.erro || `Erro na requisição: ${response.statusText}`);
-                throw new Error(errMsg);
-            }
-            return await response.json();
+            response = await fetch(url, options);
         } catch (error) {
             if (error instanceof TypeError && /failed to fetch|networkerror|load failed/i.test(error.message || "")) {
-                throw new Error("Não foi possível conectar ao servidor do Saboré. Abra o arquivo Back-End/iniciar_sabore.bat e mantenha a janela dele aberta enquanto usa o aplicativo.");
+                const isLocalApp = window.location.protocol === "file:" || isLocalNetworkHost;
+                throw new Error(isLocalApp
+                    ? "Não foi possível conectar ao servidor local do Saboré. Confira se o Back-End está aberto e tente novamente."
+                    : "A conexão com o Saboré foi interrompida durante o processamento. Aguarde um pouco e tente novamente; se persistir, a importação pode ter excedido o tempo disponível no servidor.");
             }
             throw error;
         }
+
+        if (response.status === 401) {
+            api.clearSession();
+            if (window.location.pathname.includes("/Dashboard/")) {
+                window.location.href = "../../login/index.html";
+            } else {
+                window.dispatchEvent(new Event("sabore:session-changed"));
+            }
+            const errData = await response.json().catch(() => ({}));
+            throw new Error(errData.erro || "Não autorizado.");
+        }
+        if (!response.ok) {
+            if (response.status === 408 || response.status === 504) {
+                throw new Error("A importação demorou mais que o limite do servidor. Tente um vídeo mais curto ou com legendas disponíveis.");
+            }
+            const errData = await response.json().catch(() => ({}));
+            const errMsg = errData.detalhe ? `${errData.erro} Detalhe: ${errData.detalhe}` : (errData.erro || `Erro na requisição: ${response.statusText}`);
+            throw new Error(errMsg);
+        }
+        return await response.json();
     },
     get: (endpoint) => api.request(endpoint, { method: "GET" }),
     post: (endpoint, body) => api.request(endpoint, { method: "POST", body: JSON.stringify(body) }),
