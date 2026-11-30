@@ -2,6 +2,7 @@ const { MODELS } = require("../services/openrouterModels");
 
 const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 const MAX_TRANSCRIPT_CHARS = 6000;
+const GEMINI_VIDEO_TIMEOUT_MS = 35000;
 let youtubeClient;
 let youtubeModulePromise;
 const youtubeClients = new Map();
@@ -73,9 +74,7 @@ const validateRecipe = (recipe) => {
     };
 };
 
-const getYouTubeTranscript = async (videoId) => {
-    // Prefer captions through the no-player VisionOS client. This avoids depending on
-    // YouTube's frequently changing JavaScript player when captions are available.
+const getYouTubeTranscriptFromClient = async (videoId) => {
     try {
         const { youtubeModule, youtubeClient: captionsClient } = await getYouTubeClient("VisionOS");
         const info = await captionsClient.getInfo(videoId);
@@ -97,9 +96,13 @@ const getYouTubeTranscript = async (videoId) => {
             if (reduceTranscript(transcript).length >= 80) return reduceTranscript(transcript);
         }
     } catch (error) {
-        console.info("[Importação] Legendas pelo cliente VisionOS indisponíveis; tentando leitura pública:", error.message);
+        console.info("[Importação] Legendas pelo cliente VisionOS indisponíveis:", error.message);
+        throw error;
     }
+    throw new Error("O cliente VisionOS não encontrou legendas suficientes.");
+};
 
+const getPublicYouTubeTranscript = async (videoId) => {
     const response = await fetch(`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`, {
         headers: {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36",
@@ -144,6 +147,15 @@ const getYouTubeTranscript = async (videoId) => {
         throw new Error("As legendas do vídeo não têm conteúdo suficiente para gerar uma receita.");
     }
     return reduceTranscript(transcript);
+};
+
+const getYouTubeTranscript = async (videoId) => {
+    try {
+        return await getYouTubeTranscriptFromClient(videoId);
+    } catch (error) {
+        console.info("[Importação] Legendas pelo cliente VisionOS indisponíveis; tentando página pública:", error.message);
+        return getPublicYouTubeTranscript(videoId);
+    }
 };
 
 const downloadYouTubeAudio = async (url) => {
@@ -269,7 +281,7 @@ const transcribeYouTubeAudio = async (url) => {
         return reduceTranscript(result.text);
     } catch (error) {
         if (/Sign in to confirm|confirm you.re not a bot|cookies are no longer valid/i.test(error.message || "")) {
-            throw new Error("O YouTube exigiu confirmação para acessar este vídeo. Configure YOUTUBE_COOKIES_PATH no backend com um arquivo de cookies válido ou tente um vídeo com legendas públicas.");
+            throw new Error("O YouTube exigiu confirmação para acessar este vídeo no servidor. Tente um vídeo público com legendas ou configure uma GEMINI_API_KEY válida para análise direta.");
         }
         throw error;
     }
@@ -284,12 +296,7 @@ const getTranscriptForVideo = async (url, videoId) => {
     }
 };
 
-const generateRecipeFromTranscript = async (transcript) => {
-    if (!process.env.OPENROUTER_API_KEY) {
-        throw new Error("A IA de receitas não está configurada no servidor.");
-    }
-
-    const prompt = `Extraia uma receita APENAS das informações presentes na transcrição abaixo. Não invente ingredientes, quantidades ou etapas que não estejam sustentados pelo conteúdo. Responda exclusivamente com JSON válido:
+const recipePrompt = (source, sourceLabel) => `Extraia uma receita APENAS das informações presentes ${sourceLabel}. Não invente ingredientes, quantidades ou etapas que não estejam sustentados pelo conteúdo. Responda exclusivamente com JSON válido:
 {
   "title": "nome da receita",
   "description": "resumo curto da receita extraída",
@@ -298,7 +305,8 @@ const generateRecipeFromTranscript = async (transcript) => {
   "difficulty": "Fácil",
   "diet": "none",
   "ingredients": ["quantidade ingrediente"],
-  "steps": ["passo 1", "passo 2"]
+  "steps": ["passo 1", "passo 2"],
+  "error": ""
 }
 Qualidade obrigatória:
 - Liste somente ingredientes que foram mencionados. Cada ingrediente deve ser uma linha limpa no formato "quantidade + unidade + ingrediente"; por exemplo, "3 colheres de sopa de mostarda". Nunca escreva fragmentos como "1 alho espremido"; use "1 dente de alho espremido" somente se a quantidade e o dente foram mencionados.
@@ -306,9 +314,91 @@ Qualidade obrigatória:
 - Agrupe a fala em etapas completas, curtas e numeradas pela lista, usando verbos de ação. Não mencione "vídeo", "transcrição", "chef" ou "frames" no resultado.
 - Informe tempo e porções apenas se estiverem claros no conteúdo. Quando não estiverem, use 0 em time e servings.
 - A descrição deve resumir o prato e a técnica em uma frase útil, sem prometer informações não citadas.
-Use "none" em diet quando não houver restrição alimentar citada. Use no máximo 12 ingredientes e 8 passos. Se a transcrição não ensinar uma receita, responda com {"error":"O vídeo não contém uma receita identificável."}.
-TRANSCRIÇÃO DO VÍDEO:
-${transcript}`;
+Use "none" em diet quando não houver restrição alimentar citada. Use no máximo 12 ingredientes e 8 passos. Se o conteúdo não ensinar uma receita, preencha error com "O vídeo não contém uma receita identificável." e retorne listas vazias; caso contrário, deixe error vazio. Inclua sempre todas as chaves do JSON.
+${sourceLabel.toUpperCase()}:
+${source}`;
+
+const generateRecipeFromVideo = async (videoId) => {
+    if (!process.env.GEMINI_API_KEY) throw new Error("GEMINI_API_KEY não configurada.");
+    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": process.env.GEMINI_API_KEY
+        },
+        body: JSON.stringify({
+            contents: [{ parts: [
+                { fileData: { fileUri: `https://www.youtube.com/watch?v=${videoId}`, mimeType: "video/*" } },
+                { text: recipePrompt("Analise o áudio, as legendas e as imagens do vídeo público indicado. Use somente o que puder verificar nele.", "no vídeo") }
+            ] }],
+            generationConfig: { responseMimeType: "application/json", temperature: 0.2 }
+        }),
+        signal: AbortSignal.timeout(GEMINI_VIDEO_TIMEOUT_MS)
+    });
+    const body = await response.json();
+    if (!response.ok) throw new Error(`Gemini (${response.status}): ${body.error?.message || "falha ao analisar o vídeo"}`);
+    const content = body.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("");
+    return validateRecipe(parseRecipeJson(content));
+};
+
+const generateRecipeFromTranscript = async (transcript) => {
+    const prompt = recipePrompt(transcript, "na transcrição abaixo");
+
+    if (process.env.GROQ_API_KEY) {
+        try {
+            const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${process.env.GROQ_API_KEY}`
+                },
+                body: JSON.stringify({
+                    model: "openai/gpt-oss-20b",
+                    messages: [
+                        { role: "system", content: "Extraia receitas culinárias e responda somente com um objeto JSON válido." },
+                        { role: "user", content: prompt }
+                    ],
+                    response_format: {
+                        type: "json_schema",
+                        json_schema: {
+                            name: "recipe",
+                            strict: true,
+                            schema: {
+                                type: "object",
+                                additionalProperties: false,
+                                required: ["title", "description", "time", "servings", "difficulty", "diet", "ingredients", "steps", "error"],
+                                properties: {
+                                    title: { type: "string" },
+                                    description: { type: "string" },
+                                    time: { type: "number" },
+                                    servings: { type: "number" },
+                                    difficulty: { type: "string" },
+                                    diet: { type: "string" },
+                                    ingredients: { type: "array", items: { type: "string" } },
+                                    steps: { type: "array", items: { type: "string" } },
+                                    error: { type: "string" }
+                                }
+                            }
+                        }
+                    },
+                    temperature: 0.2,
+                    reasoning_effort: "low",
+                    max_completion_tokens: 3000
+                }),
+                signal: AbortSignal.timeout(20000)
+            });
+            const body = await response.json();
+            if (!response.ok) throw new Error(body.error?.message || `Groq (${response.status})`);
+            return validateRecipe(parseRecipeJson(body.choices?.[0]?.message?.content));
+        } catch (error) {
+            console.warn("[Importação] Falha ao gerar receita com Groq:", error.message);
+            if (!process.env.OPENROUTER_API_KEY) throw error;
+        }
+    }
+
+    if (!process.env.OPENROUTER_API_KEY) {
+        throw new Error("A IA de receitas não está configurada no servidor.");
+    }
 
     const sdk = await import("@openrouter/sdk");
     const openrouter = new sdk.OpenRouter({ apiKey: process.env.OPENROUTER_API_KEY });
@@ -351,9 +441,21 @@ const importar = async (req, res) => {
         });
     }
 
+    let directVideoError;
     try {
-        const transcript = await getTranscriptForVideo(url, videoId);
-        const recipe = await generateRecipeFromTranscript(transcript);
+        let recipe;
+        if (process.env.GEMINI_API_KEY) {
+            try {
+                recipe = await generateRecipeFromVideo(videoId);
+            } catch (error) {
+                directVideoError = error;
+                console.warn("[Importação] Análise direta do vídeo indisponível; tentando transcrição:", error.message);
+            }
+        }
+        if (!recipe) {
+            const transcript = await getTranscriptForVideo(url, videoId);
+            recipe = await generateRecipeFromTranscript(transcript);
+        }
         if (typeof req.consumirQuotaIA === "function") {
             await req.consumirQuotaIA().catch(e => console.error("[IA] Erro ao debitar uso de vídeo:", e));
         }
@@ -376,7 +478,11 @@ const importar = async (req, res) => {
         });
     } catch (error) {
         console.error("[Importação] Erro ao importar vídeo:", error);
-        const detalhe = /provider returned error|rate limit|429|503|temporarily unavailable/i.test(error.message || "")
+        const detalhe = /Could not prepare player|Could not play/i.test(error.message || "") && /Gemini \(401\)|Gemini \(403\)/.test(directVideoError?.message || "")
+            ? "O acesso direto ao YouTube falhou no servidor e a GEMINI_API_KEY configurada foi rejeitada. Atualize essa chave no ambiente do Back-End e na Vercel."
+            : /Could not prepare player|Could not play/i.test(error.message || "") && !process.env.GEMINI_API_KEY
+                ? "O YouTube bloqueou a extração pelo servidor. Configure uma GEMINI_API_KEY válida para analisar o vídeo diretamente."
+            : /provider returned error|rate limit|429|503|temporarily unavailable/i.test(error.message || "")
             ? "O provedor de IA está temporariamente indisponível. Aguarde alguns segundos e tente importar novamente."
             : error.message;
         return res.status(422).json({

@@ -8,6 +8,7 @@ const cors = require("cors");
 const app = express();
 app.use(express.json({ limit: "20mb" }));
 app.use(cors());
+app.get("/health", (_req, res) => res.json({ status: "ok" }));
 
 const frontEndPath = path.resolve(__dirname, "..", "Front-End");
 app.use(express.static(frontEndPath));

@@ -200,13 +200,33 @@ const api = {
         try {
             response = await fetch(url, options);
         } catch (error) {
-            if (error instanceof TypeError && /failed to fetch|networkerror|load failed/i.test(error.message || "")) {
-                const isLocalApp = window.location.protocol === "file:" || isLocalNetworkHost;
-                throw new Error(isLocalApp
-                    ? "Não foi possível conectar ao servidor local do Saboré. Confira se o Back-End está aberto e tente novamente."
-                    : "A conexão com o Saboré foi interrompida durante o processamento. Aguarde um pouco e tente novamente; se persistir, a importação pode ter excedido o tempo disponível no servidor.");
+            // A página também pode estar no próprio backend com uma porta local diferente.
+            if (!window.API_BASE_URL && isLocalNetworkHost && window.location.origin !== API_BASE_URL) {
+                try {
+                    const health = await fetch(`${window.location.origin}/health`, { signal: AbortSignal.timeout(2500) });
+                    if (health.ok && (await health.json()).status === "ok") {
+                        response = await fetch(`${window.location.origin}${endpoint}`, options);
+                    }
+                } catch (_) {}
             }
-            throw error;
+            if (!response && error instanceof TypeError && /failed to fetch|networkerror|load failed/i.test(error.message || "")) {
+                const isLocalApp = window.location.protocol === "file:" || isLocalNetworkHost;
+                if (isLocalApp) {
+                    try {
+                        const health = await fetch(`${API_BASE_URL}/health`, { signal: AbortSignal.timeout(2500) });
+                        if (health.ok && (await health.json()).status === "ok") {
+                            throw new Error("O Back-End está aberto, mas a conexão caiu durante a importação. Confira o erro no terminal do Back-End e tente novamente.");
+                        }
+                    } catch (healthError) {
+                        if (healthError.message?.startsWith("O Back-End está aberto")) throw healthError;
+                    }
+                }
+                throw new Error(isLocalApp
+                    ? `A conexão com o servidor local em ${API_BASE_URL} falhou. Confira a porta do Back-End e os erros no terminal; se a página estiver em outra porta, abra-a pelo endereço do Back-End.`
+                    : "A conexão com o Saboré foi interrompida durante o processamento. Aguarde um pouco e tente novamente; se persistir, a importação pode ter excedido o tempo disponível no servidor.");
+            } else if (!response) {
+                throw error;
+            }
         }
 
         if (response.status === 401) {
