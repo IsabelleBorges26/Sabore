@@ -1,4 +1,5 @@
 const { MODELS } = require("../services/openrouterModels");
+const { fetchYouTubeTranscript } = require("../services/youtubeTranscript.service");
 
 const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 const MAX_TRANSCRIPT_CHARS = 6000;
@@ -442,9 +443,17 @@ const importar = async (req, res) => {
     }
 
     let directVideoError;
+    let directTranscriptError;
     try {
         let recipe;
-        if (process.env.GEMINI_API_KEY) {
+        let transcript;
+        try {
+            transcript = reduceTranscript(await fetchYouTubeTranscript(videoId));
+        } catch (error) {
+            directTranscriptError = error;
+            console.info("[Importação] Legendas diretas indisponíveis; tentando outra rota:", error.message);
+        }
+        if (!transcript && process.env.GEMINI_API_KEY) {
             try {
                 recipe = await generateRecipeFromVideo(videoId);
             } catch (error) {
@@ -453,7 +462,7 @@ const importar = async (req, res) => {
             }
         }
         if (!recipe) {
-            const transcript = await getTranscriptForVideo(url, videoId);
+            transcript ||= await getTranscriptForVideo(url, videoId);
             recipe = await generateRecipeFromTranscript(transcript);
         }
         if (typeof req.consumirQuotaIA === "function") {
@@ -479,9 +488,9 @@ const importar = async (req, res) => {
     } catch (error) {
         console.error("[Importação] Erro ao importar vídeo:", error);
         const detalhe = /Could not prepare player|Could not play/i.test(error.message || "") && /Gemini \(401\)|Gemini \(403\)/.test(directVideoError?.message || "")
-            ? "O acesso direto ao YouTube falhou no servidor e a GEMINI_API_KEY configurada foi rejeitada. Atualize essa chave no ambiente do Back-End e na Vercel."
+            ? `As legendas diretas falharam (${directTranscriptError?.message || "erro desconhecido"}), a extração de áudio falhou e a GEMINI_API_KEY foi rejeitada. Confira os logs da função.`
             : /Could not prepare player|Could not play/i.test(error.message || "") && !process.env.GEMINI_API_KEY
-                ? "O YouTube bloqueou a extração pelo servidor. Configure uma GEMINI_API_KEY válida para analisar o vídeo diretamente."
+                ? "As rotas de legendas e áudio falharam no servidor. Confira os logs da função de importação."
             : /provider returned error|rate limit|429|503|temporarily unavailable/i.test(error.message || "")
             ? "O provedor de IA está temporariamente indisponível. Aguarde alguns segundos e tente importar novamente."
             : error.message;
