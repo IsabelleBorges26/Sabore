@@ -89,25 +89,33 @@ a {
   transform: translateX(0);
 }
 .sidebar-header {
-  padding: 24px;
+  padding: 20px 22px 16px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  align-items: flex-start;
+  gap: 2px;
 }
 .logo-area {
-  display: inline-block;
+  display: flex;
+  align-items: center;
+  width: 100%;
 }
 .sidebar-logo {
-  height: 80px;
+  height: 96px;
   width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  margin: -14px 0 -10px -6px;
 }
 .sidebar-slogan {
-  font-size: 0.72rem;
+  font-size: 0.78rem;
+  line-height: 1.3;
   color: var(--secondary);
   font-style: italic;
   font-weight: 500;
-  letter-spacing: 0.5px;
-  opacity: 0.8;
+  letter-spacing: 0.4px;
+  opacity: 0.85;
+  margin-top: 2px;
 }
 .sidebar-menu {
   flex: 1;
@@ -396,24 +404,37 @@ a {
   border-radius: 50%;
   border: 3px solid var(--secondary);
   overflow: hidden;
-  box-shadow: 0 0 15px rgba(240, 213, 182, 0.2);
-}
-.large-avatar-placeholder {
-  width: 100%;
-  height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--accent);
-  color: var(--dark-deep);
+  flex-shrink: 0;
+  cursor: pointer;
+  box-shadow: 0 0 15px rgba(240, 213, 182, 0.2);
+}
+.large-avatar-placeholder {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  background: linear-gradient(135deg, rgba(203, 93, 45, 0.32), rgba(240, 213, 182, 0.16));
+  color: #F0D5B6;
   font-size: 3rem;
   font-weight: 700;
   user-select: none;
 }
 .large-user-avatar {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
+  border-radius: 50%;
   object-fit: cover;
+  display: block;
 }
 .avatar-edit-overlay {
   position: absolute;

@@ -69,24 +69,33 @@
               </div>
               <div class="setup-controls-form">
                 <div class="control-group">
-                  <label for="chef-restriction-select"><i class="fa-solid fa-leaf"></i> Restrição Alimentar</label>
-                  <select id="chef-restriction-select">
-                    <option value="none">Nenhuma restrição</option>
-                    <option value="vegano">Vegano</option>
-                    <option value="vegetariano">Vegetariano</option>
-                    <option value="lowcarb">Low Carb</option>
-                    <option value="glutenfree">Sem Glúten</option>
-                    <option value="fit">Fitness / Hipercalórico</option>
+                  <label for="chef-difficulty-select"><i class="fa-solid fa-gauge-simple-high"></i> Dificuldade Culinária Padrão</label>
+                  <select id="chef-difficulty-select">
+                    <option value="all">Qualquer Dificuldade</option>
+                    <option value="easy">Fácil</option>
+                    <option value="medium" selected>Médio</option>
+                    <option value="hard">Difícil</option>
                   </select>
                 </div>
                 <div class="control-group">
-                  <label for="chef-difficulty-select"><i class="fa-solid fa-gauge-simple-high"></i> Estilo de Preparo</label>
-                  <select id="chef-difficulty-select">
-                    <option value="all">Qualquer complexidade</option>
-                    <option value="easy">Prático & Fácil</option>
-                    <option value="medium">Refinado & Médio</option>
-                    <option value="hard">Gourmet & Elaborado</option>
+                  <label for="chef-servings-select"><i class="fa-solid fa-users"></i> Rendimento Padrão (Porções)</label>
+                  <select id="chef-servings-select">
+                    <option value="1">1 Porção</option>
+                    <option value="2" selected>2 Porções</option>
+                    <option value="4">4 Porções</option>
+                    <option value="6">6 Porções</option>
                   </select>
+                </div>
+                <div class="control-group">
+                  <label><i class="fa-solid fa-leaf"></i> Restrições Alimentares Ativas</label>
+                  <div class="chef-diets-grid">
+                    <label class="chef-diet-chip"><input type="checkbox" id="diet-vegan"><span>Vegano</span></label>
+                    <label class="chef-diet-chip"><input type="checkbox" id="diet-vegetarian"><span>Vegetariano</span></label>
+                    <label class="chef-diet-chip"><input type="checkbox" id="diet-gluten"><span>Sem Glúten</span></label>
+                    <label class="chef-diet-chip"><input type="checkbox" id="diet-lactose"><span>Sem Lactose</span></label>
+                    <label class="chef-diet-chip"><input type="checkbox" id="diet-lowcarb"><span>Low Carb</span></label>
+                    <label class="chef-diet-chip"><input type="checkbox" id="diet-keto"><span>Cetogênica</span></label>
+                  </div>
                 </div>
               </div>
             </div>
@@ -100,17 +109,6 @@
                 <button id="btn-add-geladeira-tag"><i class="fa-solid fa-plus"></i></button>
               </div>
               <div class="geladeira-tags-container" id="geladeira-tags-cloud">
-              </div>
-            </div>
-            <div class="setup-widget">
-              <div class="widget-header">
-                <h3><i class="fa-solid fa-wand-magic-sparkles"></i> Sugestões Rápidas</h3>
-              </div>
-              <div class="suggestion-prompts-list">
-                <button class="prompt-chip-btn" data-prompt="Sugira um jantar rápido e prático com os ingredientes salvos."><i class="fa-solid fa-bowl-food" aria-hidden="true"></i> Jantar Rápido</button>
-                <button class="prompt-chip-btn" data-prompt="Como posso substituir ovos e manteiga em receitas de bolos?"><i class="fa-solid fa-cake-candles" aria-hidden="true"></i> Substitutos Saudáveis</button>
-                <button class="prompt-chip-btn" data-prompt="Me dê ideias de lanches saudáveis e ricos em proteínas para o pós-treino."><i class="fa-solid fa-dumbbell" aria-hidden="true"></i> Lanches Pós-Treino</button>
-                <button class="prompt-chip-btn" data-prompt="Quero criar um menu completo especial para um jantar romântico para dois."><i class="fa-solid fa-champagne-glasses" aria-hidden="true"></i> Jantar Especial</button>
               </div>
             </div>
           </div>

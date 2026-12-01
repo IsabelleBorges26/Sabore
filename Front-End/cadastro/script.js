@@ -96,6 +96,7 @@ const handleCadastroSubmit = async (e) => {
       return;
     }
     sessionStorage.setItem('sabore_pending_email', email);
+    sessionStorage.setItem('sabore_pending_password', password);
     window.location.replace('../confirmar-email/index.html');
   } catch (error) {
     alert(window.authErrorMessage(error));

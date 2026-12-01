@@ -689,7 +689,10 @@ document.addEventListener('DOMContentLoaded', () => {
       else if (rec.difficulty === 'Difícil') diffClass = 'hard';
 
       const isLiked = userState.favorites.includes(rec.id);
-      const isSaved = false;
+      const isSaved = Boolean(
+        userState.savedRecipeIds?.has(String(rec.id)) ||
+        userState.savedRecipeTitles?.has(String(rec.title || '').trim().toLowerCase())
+      );
 
       card.innerHTML = `
         <div class="explore-image-wrap ${rec.image ? '' : 'without-recipe-image'}">
@@ -699,8 +702,8 @@ document.addEventListener('DOMContentLoaded', () => {
             <button class="like-toggle-btn ${isLiked ? 'active' : ''}" title="${isLiked ? 'Descurtir receita' : 'Curtir publicação'}">
               <i class="${isLiked ? 'fa-solid' : 'fa-regular'} fa-heart"></i>
             </button>
-            <button class="bookmark-toggle-btn ${isSaved ? 'active' : ''}" title="Salvar no meu Livro de Receitas">
-              <i class="fa-regular fa-bookmark"></i>
+            <button class="bookmark-toggle-btn ${isSaved ? 'active' : ''}" title="${isSaved ? 'Salva no seu Livro de Receitas' : 'Salvar no meu Livro de Receitas'}">
+              <i class="${isSaved ? 'fa-solid' : 'fa-regular'} fa-bookmark"></i>
             </button>
           </div>
         </div>
@@ -1785,6 +1788,11 @@ document.addEventListener('DOMContentLoaded', () => {
             publica: false
           });
           book.count += 1;
+          if (!userState.savedRecipeIds) userState.savedRecipeIds = new Set();
+          if (!userState.savedRecipeTitles) userState.savedRecipeTitles = new Set();
+          userState.savedRecipeIds.add(String(userState.selectedExploreRecipe.id));
+          userState.savedRecipeTitles.add(String(userState.selectedExploreRecipe.title || '').trim().toLowerCase());
+          renderRecipes();
           closeModal('save-to-book-modal');
           alert('Receita "' + userState.selectedExploreRecipe.title + '" salva com sucesso no livro "' + book.title + '"!');
         } catch (err) {
@@ -1820,6 +1828,13 @@ document.addEventListener('DOMContentLoaded', () => {
       if (navName) api.renderUserName(navName, user, profileData?.plano);
       updatePlanUI();
       const books = booksResult.status === 'fulfilled' ? booksResult.value : [];
+      if (!userState.savedRecipeIds) userState.savedRecipeIds = new Set();
+      userState.savedRecipeTitles = new Set();
+      books.forEach(b => {
+        (b.receitaTitulos || []).forEach(t => {
+          if (t) userState.savedRecipeTitles.add(String(t).trim().toLowerCase());
+        });
+      });
       userState.books = books.map(b => ({
         id: b.id,
         title: b.titulo,

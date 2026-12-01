@@ -3,9 +3,16 @@ const { MODELS } = require("../services/openrouterModels");
 // A análise por foto usa exclusivamente os modelos gratuitos definidos no serviço.
 const PHOTO_VISION_MODELS = MODELS;
 const systemPrompt = `Você é o Chef Saboré IA. Responda exclusivamente com JSON válido, sem Markdown ou texto fora do objeto.
-Para conversa, use isRecipe:false e preencha apenas message. Para uma receita solicitada explicitamente, use isRecipe:true e siga este formato:
+- Para conversa, dúvidas ou listas de ideias/opções, use isRecipe:false e preencha apenas o campo message (evite símbolos como ### ou ---; use texto limpo e listas simples).
+- Para UMA receita específica solicitada, use isRecipe:true e siga o formato:
 {"isRecipe":true,"message":"","title":"","description":"","ingredients":[""],"steps":[""],"time":0,"difficulty":"Fácil","category":""}
-Regras culinárias obrigatórias quando isRecipe:true:
+- Para DUAS OU MAIS receitas solicitadas de uma vez (ex: "quero a 1 e a 2", "faz essas duas"), use isRecipe:true com o array "recipes":
+{"isRecipe":true,"message":"Aqui estão as receitas completas que você escolheu:","recipes":[{"title":"","description":"","ingredients":[""],"steps":[""],"time":0,"difficulty":"Fácil","category":""}]}
+Regras de contexto, preferências do perfil e memória da conversa:
+- Você SEMPRE recebe o histórico recente da conversa nas mensagens anteriores. Leia-o com atenção!
+- Se o usuário responder com números ou referências ao que você acabou de listar (ex: "1", "2", "1 e 2", "a primeira", "faz essa", "quero essas duas"), identifique exatamente os pratos correspondentes na sua resposta anterior e entregue as receitas completas imediatamente. Nunca diga que não recebeu a lista anterior quando ela estiver no histórico.
+- SEMPRE leve em consideração as "Preferências Culinárias" e a "Biografia/Objetivo" do perfil do usuário ao sugerir ideias ou montar receitas, adaptando ingredientes, estilo e recomendações ao gosto dele (a menos que o usuário peça algo diferente na mensagem atual).
+Regras culinárias obrigatórias:
 - A receita deve ser tecnicamente coerente com o prato, ingredientes e método pedido. Nunca use uma técnica incompatível: bolo, massa, cobertura e chocolate são assados, derretidos, batidos ou incorporados; não são grelhados, a menos que o usuário peça isso explicitamente.
 - Cada etapa precisa ser executável, em ordem lógica, com verbo claro. Não invente equipamentos, ingredientes, temperaturas, medidas, dietas ou alegações nutricionais sem base no pedido.
 - Para um doce assado, inclua preparo da massa, forma, forno e ponto de cozimento; cobertura é feita separadamente quando houver.
@@ -91,7 +98,13 @@ async function generatePhotoRecipeContent(systemInstruction, userInstruction) {
 }
 const gerar = async (req, res) => {
     const usuarioId = req.usuario.id;
-    const { prompt, ingredients, maxTime, diet, difficulty, servings, userBio, userPrefs } = req.body;
+    const { prompt, ingredients, maxTime, diet, difficulty, servings, userBio, userPrefs, history } = req.body;
+    const sanitizedHistory = Array.isArray(history)
+        ? history
+            .slice(-10)
+            .filter(m => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim())
+            .map(m => ({ role: m.role, content: m.content.trim().slice(0, 3000) }))
+        : [];
     let userFavorites = [];
     let userBooks = [];
     try {
@@ -162,6 +175,7 @@ Diretrizes de resposta:
                         model: model,
                         messages: [
                             { role: "system", content: systemPrompt },
+                            ...sanitizedHistory,
                             { role: "user", content: userPrompt }
                         ]
                     }
@@ -174,8 +188,12 @@ Diretrizes de resposta:
                 try {
                     const parsed = parseJSONRecipe(content);
                     if (typeof parsed?.isRecipe !== "boolean") throw new Error("Resposta incompleta do modelo.");
-                    if (parsed.isRecipe && (!parsed.title || !Array.isArray(parsed.ingredients) || !parsed.ingredients.length || !Array.isArray(parsed.steps) || !parsed.steps.length)) {
-                        throw new Error("Receita incompleta do modelo.");
+                    if (parsed.isRecipe) {
+                        const hasMulti = Array.isArray(parsed.recipes) && parsed.recipes.length > 0 && parsed.recipes.every(r => r && r.title && Array.isArray(r.ingredients) && r.ingredients.length && Array.isArray(r.steps) && r.steps.length);
+                        const hasSingle = Boolean(parsed.title && Array.isArray(parsed.ingredients) && parsed.ingredients.length && Array.isArray(parsed.steps) && parsed.steps.length);
+                        if (!hasMulti && !hasSingle) {
+                            throw new Error("Receita incompleta do modelo.");
+                        }
                     }
                     if (!parsed.isRecipe && !String(parsed.message || "").trim()) throw new Error("Mensagem vazia do modelo.");
                     recipe = parsed;
@@ -280,9 +298,12 @@ const analisarFoto = async (req, res) => {
         let lastError = null;
         if (imageCaption) {
             console.log("[IA Vision] Enviando labels para Gemma via OpenRouter...");
-            const gemmaPrompt = `Observe a imagem anexada diretamente; os rótulos automáticos são apenas pistas e podem estar errados: "${imageCaption}".
-Identifique o prato pela aparência e textura. Não afirme camarão sem corpo curvo segmentado visível, nem linguiça sem formato cilíndrico ou corte característico. Se a proteína não puder ser distinguida, use uma descrição genérica como "estrogonofe com molho cremoso" em vez de adivinhar.
-Liste apenas componentes alimentares visíveis, com role "principal", "acompanhamento" ou "finalização". Folhas presas a morangos fazem parte da fruta; ervas usadas só para decorar são finalização. Não inclua finalizações na receita, nem itens do prato, sombras, reflexos ou temperos invisíveis. Sem percentuais ou pontuações. Se não houver comida identificável, use title "Prato não identificado" e detections [].
+            const gemmaPrompt = `Observe a imagem anexada diretamente; os rótulos automáticos em inglês costumam errar pratos brasileiros e devem ser ignorados se não baterem com o que você vê: "${imageCaption}".
+Identifique o prato principal pela aparência, cor, textura e corte dos alimentos:
+- Palitos finos, crocantes e dourados de batata servidos ao lado de molho cremoso alaranjado/bege e arroz branco são "batata palha" (acompanhamento típico de "Estrogonofe"), NUNCA "queijo ralado" (que é fino, branco/pálido e derretido ou polvilhado sobre massas/gratinados).
+- O "title" e o "dishName" devem nomear o PRATO PRINCIPAL (ex: "Estrogonofe com arroz e batata palha"), nunca apenas o acompanhamento (não chame de "Arroz cremoso" quando há estrogonofe/carne/frango ao molho).
+- Não afirme camarão sem corpo curvo segmentado visível, nem linguiça sem formato cilíndrico ou corte característico. Se a proteína no molho cremoso não puder ser distinguida com certeza, use "estrogonofe" ou "carne/frango ao molho cremoso".
+Liste apenas componentes alimentares visíveis, com role "principal", "acompanhamento" ou "finalização". Folhas presas a morangos fazem parte da fruta; ervas usadas só para decorar (como um raminho de salsa) são "finalização". Não inclua louça, sombras, reflexos ou temperos invisíveis. Sem percentuais. Se não houver comida identificável, use title "Prato não identificado" e detections [].
 Responda em português e exclusivamente com JSON válido, sem markdown ou texto extra:
 ${jsonSchema}`;
             for (const model of PHOTO_VISION_MODELS) {
@@ -309,7 +330,11 @@ ${jsonSchema}`;
         }
         if (!content) {
             console.log("[IA Vision] Fallback: enviando imagem diretamente para OpenRouter visão...");
-            const visionPrompt = `Analise a imagem diretamente e identifique o prato em português pela aparência e textura. Não infira camarão sem corpo curvo segmentado visível, nem linguiça sem forma cilíndrica ou corte característico. Se a proteína estiver ambígua, descreva o prato sem adivinhar. Liste só componentes comestíveis visíveis e classifique como "principal", "acompanhamento" ou "finalização". Folhas do morango fazem parte da fruta; ervas usadas só para decorar são finalização e não devem virar ingrediente. Exclua louça, reflexos, sombras e temperos invisíveis. Não retorne percentuais. Se não houver comida identificável, use title "Prato não identificado" e detections []. Retorne só JSON:
+            const visionPrompt = `Analise a imagem diretamente e identifique o prato em português pela aparência, cor, textura e formato:
+- Palitos finos, crocantes e dourados de batata servidos com arroz branco e molho cremoso alaranjado/bege são "batata palha" (acompanhamento de "Estrogonofe"), NUNCA "queijo ralado".
+- Coloque em "title" e "dishName" o PRATO PRINCIPAL (ex: "Estrogonofe com arroz e batata palha"), nunca apenas o acompanhamento.
+- Não infira camarão sem corpo curvo segmentado visível, nem linguiça sem forma cilíndrica ou corte característico. Se a proteína estiver ambígua, descreva o prato sem adivinhar.
+Liste só componentes comestíveis visíveis como "principal", "acompanhamento" ou "finalização". Folhas do morango fazem parte da fruta; ervas usadas só para decorar são "finalização". Exclua louça, reflexos, sombras e temperos invisíveis. Não retorne percentuais. Se não houver comida identificável, use title "Prato não identificado" e detections []. Retorne só JSON:
 ${jsonSchema}`;
             for (const model of PHOTO_VISION_MODELS) {
                 try {

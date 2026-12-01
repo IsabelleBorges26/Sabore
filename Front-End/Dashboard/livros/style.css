@@ -86,25 +86,33 @@ a {
   transition: transform 0.3s ease;
 }
 .sidebar-header {
-  padding: 24px;
+  padding: 20px 22px 16px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  align-items: flex-start;
+  gap: 2px;
 }
 .logo-area {
-  display: inline-block;
+  display: flex;
+  align-items: center;
+  width: 100%;
 }
 .sidebar-logo {
-  height: 80px;
+  height: 96px;
   width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  margin: -14px 0 -10px -6px;
 }
 .sidebar-slogan {
-  font-size: 0.72rem;
+  font-size: 0.78rem;
+  line-height: 1.3;
   color: var(--secondary);
   font-style: italic;
   font-weight: 500;
-  letter-spacing: 0.5px;
-  opacity: 0.8;
+  letter-spacing: 0.4px;
+  opacity: 0.85;
+  margin-top: 2px;
 }
 .sidebar-menu {
   flex: 1;

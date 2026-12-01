@@ -22,22 +22,6 @@ document.addEventListener('DOMContentLoaded', () => {
   if (navUserName && savedName) {
     api.renderUserName(navUserName, { ...user, nome: savedName });
   }
-  const savedDifficulty = localStorage.getItem('sabore_ai_difficulty') || 'medium';
-  const savedServings = localStorage.getItem('sabore_ai_servings') || '2';
-  const difficultySelect = document.getElementById('default-difficulty');
-  const servingsSelect = document.getElementById('default-servings');
-  if (difficultySelect) difficultySelect.value = savedDifficulty;
-  if (servingsSelect) servingsSelect.value = savedServings;
-  const dietCheckboxes = ['vegan', 'vegetarian', 'gluten', 'lactose', 'lowcarb', 'keto'];
-  dietCheckboxes.forEach(diet => {
-    const cb = document.getElementById(`diet-${diet}`);
-    if (cb) {
-      const isChecked = localStorage.getItem(`sabore_diet_${diet}`);
-      if (isChecked !== null) {
-        cb.checked = isChecked === 'true';
-      }
-    }
-  });
   const savedNotifDaily = localStorage.getItem('sabore_notif_daily') !== 'false';
   const notifDailyToggle = document.getElementById('notif-daily');
   if (notifDailyToggle) {
@@ -159,30 +143,71 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }, 3000);
   }
+  const currentPasswordInput = document.getElementById('current-password');
+  const newPasswordInput = document.getElementById('new-password');
   const saveBtn = document.getElementById('btn-save-settings');
   if (saveBtn) {
     saveBtn.addEventListener('click', async () => {
       const newName = nameInput ? nameInput.value.trim() : '';
       const newEmail = emailInput ? emailInput.value.trim() : '';
+      const currentPassword = currentPasswordInput ? currentPasswordInput.value : '';
+      const newPassword = newPasswordInput ? newPasswordInput.value : '';
+
       if (!newName || !newEmail) {
         showToast('Nome e e-mail são obrigatórios.');
         return;
       }
+
+      const wantsPasswordChange = Boolean(currentPassword || newPassword);
+      if (wantsPasswordChange) {
+        if (!currentPassword) {
+          showToast('Informe sua senha atual para alterar a senha.');
+          return;
+        }
+        if (newPassword.length < 8) {
+          showToast('A nova senha deve ter no mínimo 8 caracteres.');
+          return;
+        }
+      }
+
+      saveBtn.disabled = true;
       try {
-        const updatedUser = await api.put(`/usuarios/atualizar/${user.id}`, { nome: newName, email: newEmail });
+        if (wantsPasswordChange) {
+          const client = window.supabaseClient;
+          if (!client) {
+            throw new Error('Serviço de autenticação indisponível no momento.');
+          }
+          const verify = await client.auth.signInWithPassword({
+            email: user.email || newEmail,
+            password: currentPassword
+          });
+          if (verify.error) {
+            throw new Error('Senha atual incorreta.');
+          }
+          const passUpdate = await client.auth.updateUser({ password: newPassword });
+          if (passUpdate.error) {
+            throw new Error(passUpdate.error.message || 'Não foi possível atualizar a senha.');
+          }
+          if (verify.data?.session?.access_token) {
+            api.setToken(verify.data.session.access_token);
+          }
+        }
+
+        const payload = { nome: newName, email: newEmail };
+        if (wantsPasswordChange) payload.senha = newPassword;
+
+        const updatedUser = await api.put(`/usuarios/atualizar/${user.id}`, payload);
         api.setUser(updatedUser);
         if (navUserName) api.renderUserName(navUserName, updatedUser);
-        if (difficultySelect) localStorage.setItem('sabore_ai_difficulty', difficultySelect.value);
-        if (servingsSelect) localStorage.setItem('sabore_ai_servings', servingsSelect.value);
-        dietCheckboxes.forEach(diet => {
-          const cb = document.getElementById(`diet-${diet}`);
-          if (cb) localStorage.setItem(`sabore_diet_${diet}`, cb.checked ? 'true' : 'false');
-        });
         if (notifDailyToggle) localStorage.setItem('sabore_notif_daily', notifDailyToggle.checked ? 'true' : 'false');
         if (notifWeeklyToggle) localStorage.setItem('sabore_notif_weekly', notifWeeklyToggle.checked ? 'true' : 'false');
-        showToast('Perfil atualizado no banco de dados.');
+        if (currentPasswordInput) currentPasswordInput.value = '';
+        if (newPasswordInput) newPasswordInput.value = '';
+        showToast(wantsPasswordChange ? 'Perfil e senha atualizados com sucesso!' : 'Perfil atualizado no banco de dados.');
       } catch (err) {
         showToast(`Não foi possível salvar: ${err.message}`);
+      } finally {
+        saveBtn.disabled = false;
       }
     });
   }
@@ -193,9 +218,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (confirmReset) {
         localStorage.removeItem('sabore_user_name');
         localStorage.removeItem('sabore_user_email');
-        localStorage.removeItem('sabore_ai_difficulty');
-        localStorage.removeItem('sabore_ai_servings');
-        dietCheckboxes.forEach(diet => localStorage.removeItem(`sabore_diet_${diet}`));
+
         alert('Dados locais limpos com sucesso!');
         location.reload();
       }
