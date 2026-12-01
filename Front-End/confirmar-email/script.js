@@ -13,6 +13,7 @@ let confirmedSession = null;
 const enterAccount = async (session) => {
   api.setToken(session.access_token);
   api.setUser(await api.get('/usuarios/perfil'));
+  localStorage.setItem('sabore_onboarding_pending', 'true');
   sessionStorage.removeItem('sabore_pending_email');
   sessionStorage.removeItem('sabore_pending_password');
   window.location.replace('../Dashboard/home/index.html');
@@ -83,6 +84,6 @@ openAccount.addEventListener('click', async () => {
   }
 });
 
-const poll = window.setInterval(() => { if (!document.hidden) checkConfirmation(); }, 4000);
+const poll = window.setInterval(() => { if (!document.hidden) checkConfirmation(); }, 2000);
 window.addEventListener('focus', checkConfirmation);
 checkConfirmation();

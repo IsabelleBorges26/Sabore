@@ -140,66 +140,6 @@
                 <button type="button" class="event-tab-pill" data-event-id="2"><i class="fa-solid fa-champagne-glasses"></i> Réveillon Saboré 2027</button>
               </div>
 
-              <section class="pilot-feed-shell" id="pilot-feed-shell" hidden>
-                <header class="pilot-feed-header">
-                  <span class="pilot-feed-kicker">COMPETIÇÃO CULINÁRIA</span>
-                  <h2 id="pilot-feed-title">Evento Piloto Saboré</h2>
-                  <p id="pilot-feed-intro">Acompanhe as receitas inscritas, confira o modo de preparo completo, avalie com estrelas, comente e salve suas favoritas. Vote na sua favorita durante o período de votação!</p>
-                  <div class="pilot-feed-actions" id="pilot-feed-actions-wrap">
-                    <button type="button" id="pilot-feed-create"><i class="fa-solid fa-trophy"></i> Inscrever receita no evento</button>
-                  </div>
-                </header>
-
-                <!-- Destaque: Sua Receita Concorrente Oficial -->
-                <div class="pilot-competing-banner" id="pilot-my-competing-card" style="display: none;">
-                  <div class="pilot-competing-left">
-                    <img id="pilot-my-competing-img" class="pilot-competing-thumb" src="" alt="Sua Receita Concorrente" style="display: none;">
-                    <div id="pilot-my-competing-placeholder" class="pilot-competing-thumb-placeholder"><i class="fa-solid fa-utensils"></i></div>
-                    <div>
-                      <span class="pilot-competing-tag"><i class="fa-solid fa-trophy"></i> Sua Receita Concorrente Oficial</span>
-                      <h3 class="pilot-competing-title" id="pilot-my-competing-title">Panetone Caseiro</h3>
-                      <p class="pilot-competing-sub" id="pilot-my-competing-sub">Representando você nesta competição · Concorrendo a votos</p>
-                    </div>
-                  </div>
-                  <div class="pilot-competing-actions">
-                    <button type="button" class="btn-competing-action" id="btn-replace-my-competing"><i class="fa-solid fa-rotate"></i> Substituir Receita Concorrente</button>
-                  </div>
-                </div>
-
-                <!-- Barra de Abas e Filtros do Feed do Evento -->
-                <div class="pilot-feed-tabs-row">
-                  <div class="pilot-feed-filter-group">
-                    <button type="button" class="pilot-filter-btn active" id="btn-feed-filter-all"><i class="fa-solid fa-table-cells-large"></i> Todas as receitas <span class="pilot-filter-badge" id="badge-count-all">0</span></button>
-                    <button type="button" class="pilot-filter-btn" id="btn-feed-filter-ranking"><i class="fa-solid fa-ranking-star"></i> Ranking de Votação <span class="pilot-filter-badge" id="badge-count-ranking">0</span></button>
-                    <button type="button" class="pilot-filter-btn" id="btn-feed-filter-saved"><i class="fa-solid fa-bookmark"></i> Salvas por mim <span class="pilot-filter-badge" id="badge-count-saved">0</span></button>
-                  </div>
-                </div>
-
-                <!-- Painel de Ranking ao Vivo da Votação -->
-                <div class="pilot-ranking-container" id="pilot-ranking-container" style="display: none;">
-                  <div class="pilot-ranking-header">
-                    <div class="pilot-ranking-title-box">
-                      <span class="pilot-ranking-kicker"><i class="fa-solid fa-fire-flame-curved"></i> TEMPO REAL</span>
-                      <h3>Ranking Oficial da Votação</h3>
-                      <p>Acompanhe em tempo real as receitas mais votadas pela comunidade neste evento.</p>
-                    </div>
-                    <div class="pilot-ranking-meta" id="pilot-ranking-meta">
-                      <div class="pilot-countdown-box" id="pilot-countdown-box">
-                        <span class="countdown-label"><i class="fa-regular fa-clock"></i> Tempo restante para votar:</span>
-                        <strong class="countdown-timer" id="pilot-countdown-timer">--:--:--</strong>
-                      </div>
-                      <button type="button" class="btn-refresh-ranking" id="btn-refresh-ranking" title="Atualizar Ranking Agora">
-                        <i class="fa-solid fa-rotate"></i> Atualizar
-                      </button>
-                    </div>
-                  </div>
-                  <div class="pilot-ranking-list" id="pilot-ranking-list">
-                    <!-- Cards de ranking gerados dinamicamente -->
-                  </div>
-                </div>
-              </section>
-
-
               <div class="event-banner-card" id="event-banner-card">
                 <div class="event-snow-layer" aria-hidden="true"></div>
                 <div class="event-lights-layer" aria-hidden="true"></div>
@@ -282,7 +222,7 @@
                 <div class="event-detail-box event-prize-box">
                   <div class="detail-box-header"><i class="fa-solid fa-gem" style="color:#FFD700"></i><h3>Prêmio do evento</h3></div>
                   <div class="detail-box-body">
-                    <div class="prize-item"><div class="prize-badge-icon"><i class="fa-solid fa-medal"></i></div><div><strong id="event-prize-badge-name">Espírito Natalino 2026</strong><p>Emblema exclusivo no perfil.</p></div></div>
+                    <div class="prize-item"><div class="prize-badge-icon" style="background:rgba(240,213,182,0.08);padding:4px;"><img id="event-prize-badge-img" src="../../assets/Emblemas/espirito-natalino-2026.png" alt="Emblema do evento" style="width:42px;height:42px;object-fit:contain;border-radius:8px;"></div><div><strong id="event-prize-badge-name">Espírito Natalino 2026</strong><p>Emblema exclusivo no perfil.</p></div></div>
                     <div class="prize-item"><div class="prize-badge-icon" style="color:#F0D5B6"><i class="fa-solid fa-award"></i></div><div><strong>Destaque como vencedor</strong><p>Seu perfil ganha visibilidade na comunidade.</p></div></div>
                   </div>
                 </div>
@@ -303,6 +243,66 @@
 
 
               
+
+
+              <section class="pilot-feed-shell" id="pilot-feed-shell" hidden>
+                <header class="pilot-feed-header">
+                  <span class="pilot-feed-kicker">COMPETIÇÃO CULINÁRIA</span>
+                  <h2 id="pilot-feed-title">Evento Piloto Saboré</h2>
+                  <p id="pilot-feed-intro">Acompanhe as receitas inscritas, confira o modo de preparo completo, avalie com estrelas, comente e salve suas favoritas. Vote na sua favorita durante o período de votação!</p>
+                  <div class="pilot-feed-actions" id="pilot-feed-actions-wrap">
+                    <button type="button" id="pilot-feed-create"><i class="fa-solid fa-plus-circle"></i> Publicar receita no evento</button>
+                  </div>
+                </header>
+
+                <!-- Destaque: Sua Receita Concorrente Oficial -->
+                <div class="pilot-competing-banner" id="pilot-my-competing-card" style="display: none;">
+                  <div class="pilot-competing-left">
+                    <img id="pilot-my-competing-img" class="pilot-competing-thumb" src="" alt="Sua Receita Concorrente" style="display: none;">
+                    <div id="pilot-my-competing-placeholder" class="pilot-competing-thumb-placeholder"><i class="fa-solid fa-utensils"></i></div>
+                    <div>
+                      <span class="pilot-competing-tag"><i class="fa-solid fa-trophy"></i> Sua Receita Concorrente Oficial</span>
+                      <h3 class="pilot-competing-title" id="pilot-my-competing-title">Panetone Caseiro</h3>
+                      <p class="pilot-competing-sub" id="pilot-my-competing-sub">Representando você nesta competição · Concorrendo a votos</p>
+                    </div>
+                  </div>
+                  <div class="pilot-competing-actions">
+                    <button type="button" class="btn-competing-action" id="btn-replace-my-competing"><i class="fa-solid fa-rotate"></i> Substituir Receita Concorrente</button>
+                  </div>
+                </div>
+
+                <!-- Barra de Abas e Filtros do Feed do Evento -->
+                <div class="pilot-feed-tabs-row">
+                  <div class="pilot-feed-filter-group">
+                    <button type="button" class="pilot-filter-btn active" id="btn-feed-filter-all"><i class="fa-solid fa-table-cells-large"></i> Todas as receitas <span class="pilot-filter-badge" id="badge-count-all">0</span></button>
+                    <button type="button" class="pilot-filter-btn" id="btn-feed-filter-ranking"><i class="fa-solid fa-ranking-star"></i> Ranking de Votação <span class="pilot-filter-badge" id="badge-count-ranking">0</span></button>
+                    <button type="button" class="pilot-filter-btn" id="btn-feed-filter-saved"><i class="fa-solid fa-bookmark"></i> Salvas por mim <span class="pilot-filter-badge" id="badge-count-saved">0</span></button>
+                  </div>
+                </div>
+
+                <!-- Painel de Ranking ao Vivo da Votação -->
+                <div class="pilot-ranking-container" id="pilot-ranking-container" style="display: none;">
+                  <div class="pilot-ranking-header">
+                    <div class="pilot-ranking-title-box">
+                      <span class="pilot-ranking-kicker"><i class="fa-solid fa-fire-flame-curved"></i> TEMPO REAL</span>
+                      <h3>Ranking Oficial da Votação</h3>
+                      <p>Acompanhe em tempo real as receitas mais votadas pela comunidade neste evento.</p>
+                    </div>
+                    <div class="pilot-ranking-meta" id="pilot-ranking-meta">
+                      <div class="pilot-countdown-box" id="pilot-countdown-box">
+                        <span class="countdown-label"><i class="fa-regular fa-clock"></i> Tempo restante para votar:</span>
+                        <strong class="countdown-timer" id="pilot-countdown-timer">--:--:--</strong>
+                      </div>
+                      <button type="button" class="btn-refresh-ranking" id="btn-refresh-ranking" title="Atualizar Ranking Agora">
+                        <i class="fa-solid fa-rotate"></i> Atualizar
+                      </button>
+                    </div>
+                  </div>
+                  <div class="pilot-ranking-list" id="pilot-ranking-list">
+                    <!-- Cards de ranking gerados dinamicamente -->
+                  </div>
+                </div>
+              </section>
 
 
               <section class="card-section event-gallery-section" id="event-gallery-section">

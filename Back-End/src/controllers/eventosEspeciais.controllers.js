@@ -13,6 +13,7 @@ const {
   encerrarVotacaoAdmin,
   carregarStoreEventos,
   criarReceitaPiloto,
+  escolherReceitaOficial,
   interagirReceitaPiloto
 } = require("../services/eventosEspeciais.service");
 
@@ -58,6 +59,14 @@ const entrar = async (req, res) => {
 const criarReceitaExclusiva = (req, res) => {
   try {
     res.status(201).json(criarReceitaPiloto(req.params.id, req.usuario, req.body || {}));
+  } catch (err) {
+    res.status(400).json({ erro: err.message });
+  }
+};
+
+const escolherOficial = (req, res) => {
+  try {
+    res.status(200).json(escolherReceitaOficial(req.params.id, req.params.entradaId, req.usuario.id));
   } catch (err) {
     res.status(400).json({ erro: err.message });
   }
@@ -200,6 +209,7 @@ module.exports = {
   detalhar,
   entrar,
   criarReceitaExclusiva,
+  escolherOficial,
   interagirReceitaExclusiva,
   inscrever,
   votar,

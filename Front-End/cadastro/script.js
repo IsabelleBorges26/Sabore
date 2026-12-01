@@ -27,6 +27,7 @@ const finishAuthentication = async (session) => {
   api.setToken(session.access_token);
   const user = await api.get('/usuarios/perfil');
   api.setUser(user);
+  localStorage.setItem('sabore_onboarding_pending', 'true');
   window.location.replace('/Dashboard/home/index.html');
 };
 
@@ -97,6 +98,7 @@ const handleCadastroSubmit = async (e) => {
     }
     sessionStorage.setItem('sabore_pending_email', email);
     sessionStorage.setItem('sabore_pending_password', password);
+    localStorage.setItem('sabore_onboarding_pending', 'true');
     window.location.replace('../confirmar-email/index.html');
   } catch (error) {
     alert(window.authErrorMessage(error));

@@ -157,11 +157,11 @@ function listarEventos(usuarioId = null) {
     const totalVotos = store.votos.filter(v => v.eventoId === ev.id).length;
     const minhaEntrada = usuarioId ? store.entradas.find(e => e.eventoId === ev.id && Number(e.usuarioId) === Number(usuarioId)) : null;
     const meuVoto = usuarioId ? store.votos.find(v => v.eventoId === ev.id && Number(v.usuarioId) === Number(usuarioId)) : null;
-    const participantesEvento = ev.temporario
-      ? store.participantes.filter(p => p.eventoId === ev.id)
-      : [];
+    const participantesEvento = store.participantes.filter(p => p.eventoId === ev.id);
+    const participantIds = new Set(participantesEvento.map(p => Number(p.usuarioId)));
+    entradasAprovadas.forEach(e => participantIds.add(Number(e.usuarioId)));
     const participando = usuarioId
-      ? participantesEvento.some(p => Number(p.usuarioId) === Number(usuarioId))
+      ? participantIds.has(Number(usuarioId))
       : false;
 
     return {
@@ -174,12 +174,12 @@ function listarEventos(usuarioId = null) {
       votacaoFimEm: ev.votacaoEncerraEm,
       emblemaId: ev.emblema,
       fase,
-      participantesCount: ev.temporario ? participantesEvento.length : entradasAprovadas.length,
+      participantesCount: participantIds.size,
       receitasCount: entradasAprovadas.length,
       totalVotos,
       jaInscrito: Boolean(minhaEntrada),
-      participando: ev.temporario ? participando : Boolean(minhaEntrada),
-      acessoLiberado: !ev.temporario || participando,
+      participando,
+      acessoLiberado: participando,
       minhaEntradaId: minhaEntrada?.id || null,
       meuVotoEntradaId: meuVoto?.entradaId || null
     };
@@ -198,14 +198,14 @@ async function obterEventoPorId(eventoId, usuarioId = null) {
 
   const fase = calcularFaseEvento(evento);
   const entradas = store.entradas.filter(e => e.eventoId === idNum && e.status === "APROVADA");
-  const participantesEvento = evento.temporario
-    ? store.participantes.filter(p => p.eventoId === idNum)
-    : [];
+  const participantesEvento = store.participantes.filter(p => p.eventoId === idNum);
+  const participantIds = new Set(participantesEvento.map(p => Number(p.usuarioId)));
+  entradas.forEach(e => participantIds.add(Number(e.usuarioId)));
   const participando = usuarioId
-    ? participantesEvento.some(p => Number(p.usuarioId) === Number(usuarioId))
+    ? participantIds.has(Number(usuarioId))
     : false;
 
-  if (evento.temporario && !participando) {
+  if (!participando) {
     return {
       ...evento,
       inicioEm: evento.comecaEm,
@@ -217,7 +217,7 @@ async function obterEventoPorId(eventoId, usuarioId = null) {
       emblemaId: evento.emblema,
       fase,
       galeria: [],
-      participantesCount: participantesEvento.length,
+      participantesCount: participantIds.size,
       receitasCount: entradas.length,
       totalVotos: store.votos.filter(v => v.eventoId === idNum).length,
       minhaEntrada: null,
@@ -279,6 +279,7 @@ async function obterEventoPorId(eventoId, usuarioId = null) {
         foto: autor.foto,
         plano: autor.plano,
       },
+      oficial: Boolean(ent.oficial),
       votos: votosDaEntrada,
       comentarios: (store.comentarios || []).filter(c => c.eventoId === idNum && c.entradaId === ent.id),
       salvosCount: (store.salvos || []).filter(s => s.eventoId === idNum && s.entradaId === ent.id).length,
@@ -353,7 +354,8 @@ async function obterEventoPorId(eventoId, usuarioId = null) {
     }
   }
 
-  const minhaEntrada = usuarioId ? store.entradas.find(e => e.eventoId === idNum && Number(e.usuarioId) === Number(usuarioId)) : null;
+  const minhasEntradas = usuarioId ? store.entradas.filter(e => e.eventoId === idNum && Number(e.usuarioId) === Number(usuarioId)) : [];
+  const minhaEntrada = minhasEntradas.find(e => e.oficial) || null;
   const meuVoto = usuarioId ? store.votos.find(v => v.eventoId === idNum && Number(v.usuarioId) === Number(usuarioId)) : null;
 
   return {
@@ -368,11 +370,11 @@ async function obterEventoPorId(eventoId, usuarioId = null) {
     emblemaId: evento.emblema,
     fase,
     galeria,
-    participantesCount: evento.temporario ? participantesEvento.length : galeria.length,
+    participantesCount: participantIds.size,
     receitasCount: galeria.length,
     totalVotos: store.votos.filter(v => v.eventoId === idNum).length,
-    participando: evento.temporario ? participando : true,
-    acessoLiberado: true,
+    participando,
+    acessoLiberado: participando,
     minhaEntrada: minhaEntrada ? {
       id: minhaEntrada.id,
       receitaId: minhaEntrada.receitaId,
@@ -396,7 +398,7 @@ function validarEntradaPiloto(store, eventoId, usuarioId) {
   const evId = Number(eventoId);
   const uId = Number(usuarioId);
   const evento = store.eventos.find(e => e.id === evId);
-  if (!evento || !evento.temporario) throw new Error("Evento piloto não encontrado.");
+  if (!evento) throw new Error("Evento não encontrado.");
   if (!store.participantes.some(p => p.eventoId === evId && Number(p.usuarioId) === uId)) throw new Error("Participe do evento primeiro.");
   return { evId, uId, evento };
 }
@@ -420,29 +422,44 @@ function criarReceitaPiloto(eventoId, usuario, dados) {
   const conteudoNormalizado = normalizarReceita(`${ingredientes.join(" ")} ${passos.join(" ")}`);
   const duplicada = store.entradas.find(entry => entry.eventoId === evId && entry.status === "APROVADA" && Number(entry.usuarioId) !== uId && (normalizarReceita(entry.titulo) === tituloNormalizado || (entry.conteudoNormalizado && entry.conteudoNormalizado === conteudoNormalizado)));
   if (duplicada) throw new Error("Uma receita com este título ou preparo já está inscrita. Publique uma receita original.");
-  const anterior = store.entradas.find(entry => entry.eventoId === evId && Number(entry.usuarioId) === uId);
-  if (anterior) {
-    const votosAnteriores = (store.votos || []).filter(v => v.entradaId === anterior.id).length;
-    if (votosAnteriores > 0) {
-      throw new Error("Sua receita já possui votos computados nesta competição e não pode mais ser substituída.");
-    }
-  }
-  const id = anterior?.id || Date.now();
+  const id = Date.now();
   const entrada = {
     id, eventoId: evId, usuarioId: uId, receitaId: -id, exclusivaEvento: true,
+    oficial: false,
     titulo, descricao, ingredientes, modoPreparo: passos.join("\n"), tempoPreparo,
     imagem: fotos[0], fotos, video, conteudoNormalizado,
     autor: { id: uId, nome: usuario.nome || "Participante", plano: usuario.plano || "FREE" },
     status: "APROVADA", createdAt: new Date().toISOString(), atualizadoEm: new Date().toISOString()
   };
-  if (anterior) {
-    store.entradas[store.entradas.indexOf(anterior)] = entrada;
-    store.comentarios = (store.comentarios || []).filter(item => item.entradaId !== id);
-    store.salvos = (store.salvos || []).filter(item => item.entradaId !== id);
-    store.avaliacoes = (store.avaliacoes || []).filter(item => item.entradaId !== id);
-  } else store.entradas.push(entrada);
+  store.entradas.push(entrada);
   salvarStoreEventos(store);
-  return { sucesso: true, entradaId: id, mensagem: anterior ? "Sua receita foi substituída no evento." : "Receita inscrita no evento." };
+  return { sucesso: true, entradaId: id, mensagem: "Receita publicada no evento! Quando quiser, inscreva uma das suas receitas publicadas para concorrer na votação." };
+}
+
+function escolherReceitaOficial(eventoId, entradaId, usuarioId) {
+  const store = carregarStoreEventos();
+  const { evId, uId, evento } = validarEntradaPiloto(store, eventoId, usuarioId);
+  if (calcularFaseEvento(evento) !== "INSCRICOES") {
+    throw new Error("A escolha da receita concorrente só pode ser feita durante o período de inscrições.");
+  }
+  const alvo = store.entradas.find(e => e.id === Number(entradaId) && e.eventoId === evId && Number(e.usuarioId) === uId && e.status === "APROVADA");
+  if (!alvo) throw new Error("Publicação não encontrada para este usuário.");
+
+  const oficialAtual = store.entradas.find(e => e.eventoId === evId && Number(e.usuarioId) === uId && e.oficial);
+  if (oficialAtual && oficialAtual.id !== alvo.id) {
+    const votosAnteriores = (store.votos || []).filter(v => v.entradaId === oficialAtual.id).length;
+    if (votosAnteriores > 0) {
+      throw new Error("Sua receita oficial já recebeu votos e não pode ser trocada.");
+    }
+  }
+
+  store.entradas.forEach(e => {
+    if (e.eventoId === evId && Number(e.usuarioId) === uId) {
+      e.oficial = (e.id === alvo.id);
+    }
+  });
+  salvarStoreEventos(store);
+  return { sucesso: true, entradaId: alvo.id, mensagem: "Receita inscrita oficialmente para a votação!" };
 }
 
 function interagirReceitaPiloto(eventoId, entradaId, usuario, tipo, dados = {}) {
@@ -491,7 +508,6 @@ function participarEvento(eventoId, usuarioId) {
   const uId = Number(usuarioId);
   const evento = store.eventos.find(e => e.id === evId);
   if (!evento) throw new Error("Evento não encontrado.");
-  if (!evento.temporario) throw new Error("Este evento ainda usa o fluxo de inscrição atual.");
 
   const fase = calcularFaseEvento(evento);
   if (fase === "EM_BREVE") throw new Error("A participação neste evento ainda não começou.");
@@ -529,7 +545,7 @@ async function inscreverReceitaOficial(eventoId, usuarioId, receitaId, dadosRece
   const evento = store.eventos.find(e => e.id === evId);
   if (!evento) throw new Error("Evento não encontrado.");
 
-  if (evento.temporario && !store.participantes.some(
+  if (!store.participantes.some(
     p => p.eventoId === evId && Number(p.usuarioId) === uId
   )) {
     throw new Error("Participe do evento antes de inscrever sua receita.");
@@ -1048,5 +1064,6 @@ module.exports = {
   listarEntradasAdmin,
   encerrarVotacaoAdmin,
   criarReceitaPiloto,
+  escolherReceitaOficial,
   interagirReceitaPiloto
 };

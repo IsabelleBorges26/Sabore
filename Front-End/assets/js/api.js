@@ -642,9 +642,11 @@ api.openUserProfile = async (userId) => {
 
 (() => {
     const styleId = "sabore-notifications-style";
-    const messageType = (message) => /erro|falha|n[aã]o foi poss[ií]vel|inv[aá]lid|negad|indispon[ií]vel/i.test(message)
-        ? "error"
-        : "success";
+    const messageType = (message) => {
+        if (/erro|falha|n[aã]o foi poss[ií]vel|inv[aá]lid|negad|indispon[ií]vel|incorret/i.test(message)) return "error";
+        if (/n[aã]o pode|obrigat[oó]ri|preencha|informe|selecione|aten[cç][aã]o|aguarde|m[ií]nimo|aceitar/i.test(message)) return "warning";
+        return "success";
+    };
 
     const ensureStyle = () => {
         if (document.getElementById(styleId)) return;
@@ -656,6 +658,8 @@ api.openUserProfile = async (userId) => {
             .sabore-notification.is-leaving { animation: sabore-notification-out .2s ease-in both; }
             .sabore-notification__icon { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 13px; font-size: 1rem; background: rgba(235, 137, 126, .16); color: #ef8d82; }
             .sabore-notification.success .sabore-notification__icon { color: #79d69b; background: rgba(73, 178, 112, .16); }
+            .sabore-notification.warning .sabore-notification__icon { color: #f0d5b6; background: rgba(240, 213, 182, .16); }
+            .sabore-notification.info .sabore-notification__icon { color: #8fc9d8; background: rgba(143, 201, 216, .16); }
             .sabore-notification__content { min-width: 0; padding-top: 1px; }
             .sabore-notification__title { margin: 0 0 4px; font-size: .88rem; font-weight: 800; letter-spacing: .01em; }
             .sabore-notification__message { margin: 0; color: rgba(248, 244, 238, .76); font-size: .82rem; line-height: 1.45; word-break: break-word; }
@@ -678,16 +682,29 @@ api.openUserProfile = async (userId) => {
             (document.body || document.documentElement).appendChild(container);
         }
 
+        const kind = ["error", "warning", "info", "success"].includes(type) ? type : "info";
+        const iconMap = {
+            error: "fa-circle-exclamation",
+            warning: "fa-triangle-exclamation",
+            info: "fa-circle-info",
+            success: "fa-circle-check"
+        };
+        const titleMap = {
+            error: "Não foi possível concluir",
+            warning: "Atenção",
+            info: "Aviso",
+            success: "Tudo certo"
+        };
         const notification = document.createElement("article");
-        notification.className = `sabore-notification ${type === "error" ? "error" : "success"}`;
+        notification.className = `sabore-notification ${kind}`;
         const icon = document.createElement("span");
         icon.className = "sabore-notification__icon";
-        icon.innerHTML = `<i class="fa-solid ${type === "error" ? "fa-circle-exclamation" : "fa-circle-check"}"></i>`;
+        icon.innerHTML = `<i class="fa-solid ${iconMap[kind]}"></i>`;
         const content = document.createElement("div");
         content.className = "sabore-notification__content";
         const title = document.createElement("p");
         title.className = "sabore-notification__title";
-        title.textContent = type === "error" ? "Algo não saiu como esperado" : "Tudo certo";
+        title.textContent = titleMap[kind];
         const description = document.createElement("p");
         description.className = "sabore-notification__message";
         description.textContent = String(message);
@@ -1228,3 +1245,141 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 });
+
+
+(() => {
+    const TOUR_STEPS = {
+        home: [
+            { title: "Bem-vindo ao Saboré!", text: "Aqui na Home você acompanha seu resumo culinário, receitas recentes e atalhos rápidos." },
+            { title: "Navegue pelo menu", text: "Use a barra à esquerda para acessar seus Livros, Comunidade, Chef IA, Ranking PRO e Perfil." }
+        ],
+        livros: [
+            { title: "Seus Livros de Receitas", text: "Organize suas criações e receitas salvas em coleções personalizadas. Clique em Novo Livro para começar." }
+        ],
+        explorar: [
+            { title: "Comunidade Saboré", text: "Descubra receitas de outros chefs, curta, salve nos seus livros e siga quem você admira." },
+            { title: "Eventos Especiais", text: "Na aba Eventos Especiais, participe das competições temáticas, publique suas receitas e vote nas favoritas!" }
+        ],
+        chefIA: [
+            { title: "Chef Saboré IA", text: "Converse com a IA, adicione o que tem na geladeira e ajuste dificuldade, porções e restrições aqui ao lado." }
+        ],
+        iaFotos: [
+            { title: "IA por Foto", text: "Envie a foto de qualquer prato para a IA identificar os ingredientes e montar a receita completa." }
+        ],
+        importVideo: [
+            { title: "Importar Vídeo", text: "Cole o link de um vídeo de receita para transformar em ingredientes e passo a passo." }
+        ],
+        favoritos: [
+            { title: "Suas Favoritas", text: "Todas as receitas que você curtiu na comunidade ficam reunidas aqui para acesso rápido." }
+        ],
+        perfil: [
+            { title: "Seu Perfil", text: "Personalize sua foto, bio e suas Preferências Culinárias — a IA usa essas tags para recomendar receitas do seu jeito!" }
+        ],
+        ranking: [
+            { title: "Ranking PRO", text: "Ganhe pontos publicando receitas e interagindo na comunidade. Os 5 primeiros do mês garantem o Plano PRO!" }
+        ],
+        configuracoes: [
+            { title: "Configurações", text: "Atualize seu nome, e-mail e senha da conta sempre que precisar." }
+        ]
+    };
+
+    const getPageKey = () => {
+        const match = window.location.pathname.match(/\/Dashboard\/([^/]+)\//i);
+        return match ? match[1] : null;
+    };
+
+    const initOnboardingTour = () => {
+        if (!window.location.pathname.includes("/Dashboard/")) return;
+        const user = api.getUser();
+        if (!user || !user.id) return;
+
+        const activeKey = `sabore_onboarding_active_${user.id}`;
+        if (localStorage.getItem("sabore_onboarding_pending") === "true") {
+            localStorage.setItem(activeKey, "true");
+            localStorage.removeItem("sabore_onboarding_pending");
+        }
+        if (localStorage.getItem(activeKey) !== "true") return;
+
+        const pageKey = getPageKey();
+        const steps = pageKey ? TOUR_STEPS[pageKey] : null;
+        if (!steps || !steps.length) return;
+
+        const doneKey = `sabore_tour_done_${user.id}_${pageKey}`;
+        if (localStorage.getItem(doneKey) === "true") return;
+
+        if (!document.getElementById("sabore-tour-style")) {
+            const style = document.createElement("style");
+            style.id = "sabore-tour-style";
+            style.textContent = `
+                .sabore-tour-wrap { position: fixed; right: 24px; bottom: 24px; z-index: 2147483000; display: flex; align-items: flex-end; gap: 12px; max-width: min(410px, calc(100vw - 32px)); animation: sabore-tour-in .28s ease-out both; font-family: Inter, system-ui, sans-serif; }
+                .sabore-tour-bubble { position: relative; flex: 1; padding: 16px 18px; border-radius: 18px; background: linear-gradient(135deg, rgba(24, 48, 42, .98), rgba(15, 32, 28, .98)); border: 1px solid rgba(240, 213, 182, .32); box-shadow: 0 20px 50px rgba(0, 0, 0, .45); color: #f8f4ee; }
+                .sabore-tour-bubble::after { content: ""; position: absolute; right: -8px; top: 38px; width: 14px; height: 14px; background: rgba(18, 36, 32, .98); border-right: 1px solid rgba(240, 213, 182, .32); border-bottom: 1px solid rgba(240, 213, 182, .32); transform: rotate(-45deg); }
+                .sabore-tour-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+                .sabore-tour-step { font-size: .7rem; font-weight: 700; color: #f0d5b6; text-transform: uppercase; letter-spacing: .06em; }
+                .sabore-tour-title { margin: 0 0 6px; font-size: .95rem; font-weight: 800; color: #fff; }
+                .sabore-tour-text { margin: 0 0 14px; font-size: .82rem; line-height: 1.48; color: rgba(248, 244, 238, .82); }
+                .sabore-tour-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+                .sabore-tour-skip { padding: 7px 12px; border-radius: 9px; border: 1px solid rgba(242, 244, 243, .16); background: transparent; color: rgba(248, 244, 238, .72); font: inherit; font-size: .78rem; font-weight: 600; cursor: pointer; }
+                .sabore-tour-skip:hover { color: #fff; border-color: rgba(242, 244, 243, .35); }
+                .sabore-tour-next { padding: 7px 15px; border-radius: 9px; border: 0; background: #f0d5b6; color: #121f1c; font: inherit; font-size: .78rem; font-weight: 800; cursor: pointer; }
+                .sabore-tour-next:hover { filter: brightness(1.06); }
+                .sabore-tour-avatar { width: 155px; height: auto; max-height: 215px; flex-shrink: 0; object-fit: contain; filter: drop-shadow(0 12px 24px rgba(0,0,0,.48)); }
+                @keyframes sabore-tour-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+                @media (max-width: 600px) { .sabore-tour-wrap { right: 14px; bottom: 14px; } .sabore-tour-avatar { width: 110px; max-height: 155px; } }
+            `;
+            document.head.appendChild(style);
+        }
+
+        let currentIndex = 0;
+        const wrap = document.createElement("aside");
+        wrap.className = "sabore-tour-wrap";
+        wrap.setAttribute("aria-label", "Tutorial rápido");
+
+        const bubble = document.createElement("div");
+        bubble.className = "sabore-tour-bubble";
+
+        const avatar = document.createElement("img");
+        avatar.className = "sabore-tour-avatar";
+        avatar.src = "../../assets/avatars/chefIA%20avatar.png";
+        avatar.alt = "Chef Saboré";
+
+        const finishTour = () => {
+            localStorage.setItem(doneKey, "true");
+            wrap.remove();
+        };
+
+        const renderStep = () => {
+            const step = steps[currentIndex];
+            const isLast = currentIndex >= steps.length - 1;
+            bubble.innerHTML = `
+                <div class="sabore-tour-top">
+                    <span class="sabore-tour-step">Guia rápido · ${currentIndex + 1}/${steps.length}</span>
+                </div>
+                <h4 class="sabore-tour-title">${step.title}</h4>
+                <p class="sabore-tour-text">${step.text}</p>
+                <div class="sabore-tour-actions">
+                    <button type="button" class="sabore-tour-skip">Pular</button>
+                    <button type="button" class="sabore-tour-next">${isLast ? "Entendi!" : "Próximo →"}</button>
+                </div>
+            `;
+            bubble.querySelector(".sabore-tour-skip").addEventListener("click", finishTour);
+            bubble.querySelector(".sabore-tour-next").addEventListener("click", () => {
+                if (isLast) finishTour();
+                else {
+                    currentIndex += 1;
+                    renderStep();
+                }
+            });
+        };
+
+        renderStep();
+        wrap.append(bubble, avatar);
+        document.body.appendChild(wrap);
+    };
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initOnboardingTour);
+    } else {
+        initOnboardingTour();
+    }
+})();

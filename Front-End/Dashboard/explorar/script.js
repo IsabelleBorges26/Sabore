@@ -1495,7 +1495,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // Adiciona hashtags oficiais de eventos especiais (como #NatalSabore2026, #ReveillonSabore2027, etc.)
-    (specialEventsList || []).forEach(ev => {
+    (specialEventsList || []).forEach(ev => { if (ev.fase === 'EM_BREVE' || ev.fase === 'ENCERRADO') return;
       if (ev.hashtag) {
         const norm = normalizeHashtag(ev.hashtag);
         if (norm) {
@@ -2328,7 +2328,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const openEntryBtn = document.getElementById('btn-open-event-entry-modal');
     if (openEntryBtn) {
       openEntryBtn.addEventListener('click', () => {
-        if (currentEventData?.temporario && !currentEventData.participando) {
+        if (currentEventData && !currentEventData.participando) {
           joinPilotEvent(openEntryBtn);
           return;
         }
@@ -2668,7 +2668,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const user = api.getUser();
       const url = user?.id ? `/desafios/eventos/${eventId}?usuarioId=${user.id}` : `/desafios/eventos/${eventId}`;
       const data = await api.get(url);
-      if (data.temporario && data.participando) data.feedPosts = (data.galeria || []).map(entry => ({ ...entry, oficial: true })).sort((a, b) => new Date(b.inscritoEm || 0) - new Date(a.inscritoEm || 0));
+      if (data.participando) data.feedPosts = (data.galeria || []).map(entry => ({ ...entry, oficial: Boolean(entry.oficial) })).sort((a, b) => new Date(b.inscritoEm || 0) - new Date(a.inscritoEm || 0));
       currentEventData = data;
       renderSpecialEvent(data);
     } catch (err) {
@@ -2686,27 +2686,21 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!data) return;
     const { fase, galeria = [], participantesCount = 0, totalVotos = 0, minhaEntrada, meuVoto } = data;
     const isNewYear = String(currentEventId || data.id) === '2' || /réveillon|reveillon/i.test(data.nome || data.titulo || '');
-    const isPilot = data.tema === 'piloto' || data.temporario === true;
+    const isPilotTheme = data.tema === 'piloto' || data.temporario === true;
+    const isPilot = true;
     const participando = Boolean(data.participando);
     const eventsView = document.getElementById('view-comunidade-eventos');
     if (eventsView) eventsView.dataset.participating = isPilot && participando ? 'true' : 'false';
     const feedShell = document.getElementById('pilot-feed-shell');
     if (feedShell) feedShell.hidden = !(isPilot && participando) || (isPilot && fase === 'ENCERRADO');
     const feedTitle = document.getElementById('pilot-feed-title');
-    if (feedTitle && isPilot) feedTitle.textContent = (data.titulo || 'Evento piloto').split('—')[0].trim();
+    if (feedTitle) feedTitle.textContent = isPilotTheme ? (data.titulo || 'Evento piloto').split('—')[0].trim() : (data.titulo || 'Evento Especial');
     const feedCreate = document.getElementById('pilot-feed-create');
     const feedActionsWrap = document.getElementById('pilot-feed-actions-wrap');
     if (feedCreate) {
-      if (minhaEntrada) {
-        // Se já possui receita concorrendo, esconde o botão duplicado de cima
-        // mantendo apenas o botão do card de destaque "Sua Receita Concorrente"
-        if (feedActionsWrap) feedActionsWrap.style.display = 'none';
-        feedCreate.hidden = true;
-      } else {
-        if (feedActionsWrap) feedActionsWrap.style.display = '';
-        feedCreate.hidden = !isPilot || !participando || fase !== 'INSCRICOES';
-        feedCreate.innerHTML = '<i class="fa-solid fa-trophy"></i> Inscrever receita no evento';
-      }
+      if (feedActionsWrap) feedActionsWrap.style.display = (participando && fase === 'INSCRICOES') ? '' : 'none';
+      feedCreate.hidden = !isPilot || !participando || fase !== 'INSCRICOES';
+      feedCreate.innerHTML = '<i class="fa-solid fa-plus-circle"></i> Publicar receita no evento';
     }
 
     const myCompetingCard = document.getElementById('pilot-my-competing-card');
@@ -2755,6 +2749,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (btnFilterSaved) btnFilterSaved.classList.toggle('active', pilotActiveTab === 'saved');
 
     // Exibição e atualização do painel de ranking
+    const timelineStrip = document.querySelector('#view-comunidade-eventos .event-timeline-strip');
+    const detailsGrid = document.querySelector('#view-comunidade-eventos .event-details-grid');
+    const isSubTabView = participando && (pilotActiveTab === 'ranking' || pilotActiveTab === 'saved');
+    if (timelineStrip) timelineStrip.style.display = isSubTabView ? 'none' : '';
+    if (detailsGrid) detailsGrid.style.display = isSubTabView ? 'none' : '';
+
     const rankingContainer = document.getElementById('pilot-ranking-container');
     const gallerySection = document.getElementById('event-gallery-section');
     if (rankingContainer) {
@@ -2764,7 +2764,7 @@ document.addEventListener('DOMContentLoaded', () => {
         renderPilotRanking(galeria, fase, meuVoto);
       } else {
         rankingContainer.style.display = 'none';
-        if (gallerySection) gallerySection.style.display = '';
+        if (gallerySection) gallerySection.style.display = data.acessoLiberado ? '' : 'none';
       }
     }
 
@@ -2774,7 +2774,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (isPilot) updatePilotEventGuide();
     const banner = document.getElementById('event-banner-card');
     if (banner) {
-      banner.dataset.theme = isPilot ? 'piloto' : (isNewYear ? 'reveillon' : 'natal');
+      banner.dataset.theme = isPilotTheme ? 'piloto' : (isNewYear ? 'reveillon' : 'natal');
       const eventsView = document.getElementById('view-comunidade-eventos');
       if (eventsView) eventsView.dataset.eventTheme = banner.dataset.theme;
     }
@@ -2808,7 +2808,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const participantsCount = document.getElementById('event-participants-count');
     const votesCount = document.getElementById('event-votes-count');
 
-    if (bannerTitle) bannerTitle.textContent = isPilot
+    if (bannerTitle) bannerTitle.textContent = isPilotTheme
       ? (data.titulo || 'Evento piloto').split('—')[0].trim()
       : (data.titulo || (isNewYear ? 'Réveillon Saboré 2027' : 'Natal Saboré 2026'));
     if (bannerDesc && (data.descricao || isNewYear)) {
@@ -2838,10 +2838,10 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       };
       const hashtagIcon = hashtagBadge.closest('.event-meta-item')?.querySelector('i');
-      if (hashtagIcon) hashtagIcon.className = isPilot ? 'fa-solid fa-link' : 'fa-solid fa-hashtag';
+      if (hashtagIcon) hashtagIcon.className = isPilotTheme ? 'fa-solid fa-link' : 'fa-solid fa-hashtag';
     }
     const hashtagHelp = document.getElementById('event-hashtag-help');
-    if (hashtagHelp) hashtagHelp.hidden = !isPilot;
+    if (hashtagHelp) hashtagHelp.hidden = !isPilotTheme;
     const dtInicio = data.inicioEm || data.comecaEm;
     const dtFim = data.fimEm || data.encerraEm;
     const dtInscInicio = data.inscricoesInicioEm || data.inscricoesIniciaEm;
@@ -2880,8 +2880,16 @@ document.addEventListener('DOMContentLoaded', () => {
     else if (fase === 'ENCERRADO' && stepResultado) stepResultado.classList.add('active');
 
     const prizeBadgeName = document.getElementById('event-prize-badge-name');
+    const prizeBadgeImg = document.getElementById('event-prize-badge-img');
     const nomeEmblema = data.emblema || data.emblemaId || 'Emblema Especial';
     if (prizeBadgeName) prizeBadgeName.textContent = nomeEmblema;
+    if (prizeBadgeImg) {
+      let src = data.emblemaImg || '';
+      if (src.startsWith('/assets/')) src = `../..${src}`;
+      else if (!src) src = isNewYear ? '../../assets/Emblemas/sabor-da-virada-2027.png' : '../../assets/Emblemas/espirito-natalino-2026.png';
+      prizeBadgeImg.src = src;
+      prizeBadgeImg.alt = nomeEmblema;
+    }
 
     const actionCard = document.getElementById('event-user-action-card');
     const actionInfo = document.getElementById('event-user-action-info');
@@ -2906,23 +2914,8 @@ document.addEventListener('DOMContentLoaded', () => {
             openEntryBtn.style.display = '';
             openEntryBtn.innerHTML = '<i class="fa-solid fa-plus-circle"></i> Participar do Evento';
           }
-        } else if (fase === 'VOTACAO') {
-          actionCard.style.display = '';
-          if (actionInfo) actionInfo.innerHTML = meuVoto
-            ? '<h3><i class="fa-solid fa-circle-check"></i> Você já votou</h3><p>Acompanhe os resultados na galeria.</p>'
-            : '<h3>Você está participando</h3><p>Escolha sua receita favorita na galeria para registrar seu voto.</p>';
-          if (openEntryBtn) openEntryBtn.style.display = 'none';
         } else {
-          actionCard.style.display = '';
-          if (actionInfo) actionInfo.innerHTML = minhaEntrada
-            ? '<h3><i class="fa-solid fa-circle-check"></i> Você está no evento</h3><p>Sua receita está concorrendo. Você pode trocá-la até começar a votação.</p>'
-            : '<h3>Você está no evento</h3><p>Acompanhe as receitas ou inscreva uma sua quando quiser.</p>';
-          if (openEntryBtn) {
-            openEntryBtn.style.display = '';
-            openEntryBtn.innerHTML = minhaEntrada
-              ? '<i class="fa-solid fa-rotate"></i> Trocar minha receita'
-              : '<i class="fa-solid fa-utensils"></i> Inscrever uma receita';
-          }
+          actionCard.style.display = 'none';
         }
       } else if (fase === 'EM_BREVE') {
         actionCard.style.display = '';
@@ -3016,8 +3009,8 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     } else {
       if (rankingContainer) rankingContainer.style.display = 'none';
-      // Se o evento estiver EM_BREVE, não faz sentido exibir galeria vazia
-      if (fase === 'EM_BREVE') {
+      // Só exibe a galeria após o usuário participar do evento (e nunca em EM_BREVE)
+      if (fase === 'EM_BREVE' || !data.acessoLiberado) {
         if (gallerySection) gallerySection.style.display = 'none';
       } else {
         if (gallerySection) gallerySection.style.display = '';
@@ -3139,10 +3132,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function renderPilotRanking(galeria, fase, meuVoto) {
     const listEl = document.getElementById('pilot-ranking-list');
+    const metaEl = document.getElementById('pilot-ranking-meta');
     if (!listEl) return;
 
+    if (fase !== 'VOTACAO' && fase !== 'ENCERRADO') {
+      if (metaEl) metaEl.style.display = 'none';
+      listEl.innerHTML = '<div class="gallery-empty-state"><i class="fa-regular fa-clock"></i><p>O ranking só será aberto quando começar o período de votação.</p></div>';
+      return;
+    }
+
+    if (metaEl) metaEl.style.display = '';
     if (!galeria || galeria.length === 0) {
-      listEl.innerHTML = '<p class="gallery-empty-state"><i class="fa-solid fa-trophy"></i><br>Nenhuma receita concorrendo no momento.</p>';
+      listEl.innerHTML = '<div class="gallery-empty-state"><i class="fa-solid fa-trophy"></i><p>Nenhuma receita concorrendo no momento.</p></div>';
       return;
     }
 
@@ -3216,13 +3217,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const container = document.getElementById('event-gallery-grid');
     const subtitle = document.getElementById('event-gallery-subtitle');
     if (!container) return;
-    container.classList.toggle('pilot-feed-list', Boolean(currentEventData?.temporario && currentEventData?.participando));
+    container.classList.toggle('pilot-feed-list', Boolean(true && currentEventData?.participando));
 
     if (!galeria || galeria.length === 0) {
-      container.innerHTML = currentEventData?.temporario
-        ? `<div class="gallery-empty-state"><i class="fa-solid fa-camera"></i><p>${pilotShowSavedOnly ? 'Você ainda não salvou nenhuma receita deste evento.' : 'Ainda não há receitas inscritas neste evento. Seja o primeiro a publicar.'}</p></div>`
+      container.innerHTML = true
+        ? `<div class="gallery-empty-state"><i class="fa-solid fa-bookmark"></i><p>${pilotShowSavedOnly ? 'Você ainda não salvou nenhuma receita.' : 'Ainda não há receitas inscritas neste evento. Seja o primeiro a publicar.'}</p></div>`
         : '<div class="gallery-empty-state"><i class="fa-solid fa-utensils"></i><p>Nenhuma receita inscrita ainda. Seja o primeiro a participar!</p></div>';
-      if (subtitle) subtitle.textContent = currentEventData?.temporario ? 'Apenas receitas inscritas no evento aparecem aqui.' : 'Apenas inscrições oficiais aprovadas aparecem na votação.';
+      if (subtitle) subtitle.textContent = true ? 'Apenas receitas inscritas no evento aparecem aqui.' : 'Apenas inscrições oficiais aprovadas aparecem na votação.';
       return;
     }
 
@@ -3230,7 +3231,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const podeVotar = fase === 'VOTACAO' && !meuVoto;
 
     if (subtitle) {
-      if (currentEventData?.temporario) subtitle.textContent = `${galeria.length} ${galeria.length === 1 ? 'receita concorrente' : 'receitas concorrentes'} no evento.`;
+      if (true) subtitle.textContent = `${galeria.length} ${galeria.length === 1 ? 'receita concorrente' : 'receitas concorrentes'} no evento.`;
       else if (fase === 'VOTACAO') subtitle.textContent = podeVotar
         ? `${galeria.length} ${galeria.length === 1 ? 'receita disputando' : 'receitas disputando'} — Vote na sua favorita!`
         : `${galeria.length} ${galeria.length === 1 ? 'receita' : 'receitas'} — Votação em andamento.`;
@@ -3241,11 +3242,11 @@ document.addEventListener('DOMContentLoaded', () => {
     container.innerHTML = galeria.map(entry => {
       const isOwn = user && String(entry.autor?.id) === String(user.id);
       const myVoteHere = meuVoto && meuVoto.entradaId === entry.id;
-      const canVoteThis = podeVotar && !isOwn && (!currentEventData?.temporario || entry.oficial);
+      const canVoteThis = podeVotar && !isOwn && (!true || entry.oficial);
 
       const authorInitial = String(entry.autor?.nome || 'S').trim().charAt(0).toUpperCase();
 
-      if (currentEventData?.temporario) {
+      if (true) {
         const title = escapeDesafioHtml(entry.titulo || 'Receita participante');
         const rawPhotos = Array.isArray(entry.fotos) && entry.fotos.length ? entry.fotos : [entry.imagem].filter(Boolean);
         
@@ -3265,7 +3266,7 @@ document.addEventListener('DOMContentLoaded', () => {
               <div class="pilot-post-author-copy">
                 <strong>${api.renderUserIdentity(entry.autor?.nome || 'Chef', entry.autor?.plano)}</strong>
                 <small>
-                  <span class="pilot-concorrente-pill"><i class="fa-solid fa-trophy"></i> Concorrente Oficial</span>
+                  ${entry.oficial ? '<span class="pilot-concorrente-pill"><i class="fa-solid fa-trophy"></i> Concorrente Oficial</span>' : '<span>Publicação do evento</span>'}
                   ${isOwn ? '<span style="color:#f0d5b6;font-weight:700;">· Sua receita</span>' : ''}
                 </small>
               </div>
@@ -3314,6 +3315,11 @@ document.addEventListener('DOMContentLoaded', () => {
                   <button type="button" class="btn-pilot-view-recipe btn-gallery-view" data-entry-id="${entry.id}">
                     <i class="fa-solid fa-book-open"></i> Ver receita completa
                   </button>
+                  ${isOwn && fase === 'INSCRICOES' && !entry.oficial ? `
+                    <button type="button" class="btn-pilot-action-chip btn-choose-official" data-entry-id="${entry.id}" style="background:rgba(240,213,182,0.16);border-color:rgba(240,213,182,0.45);color:#f0d5b6;">
+                      <i class="fa-solid fa-trophy"></i> Inscrever para votação
+                    </button>
+                  ` : ''}
                   <button type="button" class="btn-pilot-action-chip pilot-post-save ${entry.salvoPorMim ? 'is-saved' : ''}" data-entry-id="${entry.id}" title="${entry.salvoPorMim ? 'Remover dos salvos' : 'Salvar nas suas receitas salvas do evento'}">
                     <i class="${entry.salvoPorMim ? 'fa-solid' : 'fa-regular'} fa-bookmark"></i>
                     <span>${entry.salvoPorMim ? 'Salva' : 'Salvar'}</span>
@@ -3432,6 +3438,20 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     });
 
+    container.querySelectorAll('.btn-choose-official').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        try {
+          const res = await api.post(`/desafios/eventos/${eventoId}/receitas/${btn.dataset.entryId}/oficial`, {});
+          if (window.SaboreNotify) window.SaboreNotify(res.mensagem || 'Receita inscrita oficialmente para a votação!', 'success');
+          await loadSpecialEventsView(eventoId);
+        } catch (err) {
+          alert(err.message || 'Não foi possível inscrever esta receita para votação.');
+          btn.disabled = false;
+        }
+      });
+    });
+
     container.querySelectorAll('.pilot-post-save').forEach(btn => btn.addEventListener('click', async () => {
       btn.disabled = true;
       try {
@@ -3446,7 +3466,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     container.querySelectorAll('.pilot-post-stars').forEach(starsWrap => {
       const isOwn = starsWrap.dataset.isOwn === 'true';
-      if (isOwn) return;
+      if (isOwn) { starsWrap.addEventListener('click', () => { if (window.SaboreNotify) window.SaboreNotify('Você não pode avaliar sua própria receita.', 'info'); }); return; }
       const entryId = starsWrap.dataset.entryId;
       const stars = starsWrap.querySelectorAll('i[data-star]');
 
@@ -3508,9 +3528,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const content = document.getElementById('event-recipe-modal-content');
     if (!modal || !content) return;
 
-    modal.classList.toggle('pilot-recipe-modal', Boolean(currentEventData?.temporario));
+    modal.classList.toggle('pilot-recipe-modal', Boolean(true));
 
-    if (currentEventData?.temporario) {
+    if (true) {
       const title = escapeDesafioHtml(entry.titulo || 'Receita participante');
       const description = escapeDesafioHtml(entry.descricao || 'Uma receita participante do evento.');
       const author = escapeDesafioHtml(entry.autor?.nome || 'Chef Saboré');

@@ -1734,29 +1734,7 @@
 
 /* Identidade visual do evento piloto */
 #view-comunidade-eventos[data-event-theme="piloto"] { gap: 20px; }
-#view-comunidade-eventos[data-event-theme="piloto"] .event-selector-bar { order: -2; }
-#view-comunidade-eventos[data-event-theme="piloto"] .event-banner-card { order: -1; }
-#view-comunidade-eventos[data-event-theme="piloto"] .event-winner-card { order: 0; }
-#view-comunidade-eventos[data-event-theme="piloto"] .event-timeline-strip { order: 1; }
-#view-comunidade-eventos[data-event-theme="piloto"] .event-gallery-section { order: 2; }
-/* Layout order — Natal */
-#view-comunidade-eventos[data-event-theme="natal"] .event-selector-bar { order: -2; }
-#view-comunidade-eventos[data-event-theme="natal"] .event-banner-card { order: -1; }
-#view-comunidade-eventos[data-event-theme="natal"] .event-winner-card { order: 0; }
-#view-comunidade-eventos[data-event-theme="natal"] .event-timeline-strip { order: 1; }
-#view-comunidade-eventos[data-event-theme="natal"] .event-gallery-section { order: 2; }
-#view-comunidade-eventos[data-event-theme="natal"] .event-user-action-card { order: 3; }
-#view-comunidade-eventos[data-event-theme="natal"] .event-details-grid { order: 4; }
-/* Layout order — Réveillon */
-#view-comunidade-eventos[data-event-theme="reveillon"] .event-selector-bar { order: -2; }
-#view-comunidade-eventos[data-event-theme="reveillon"] .event-banner-card { order: -1; }
-#view-comunidade-eventos[data-event-theme="reveillon"] .event-winner-card { order: 0; }
-#view-comunidade-eventos[data-event-theme="reveillon"] .event-timeline-strip { order: 1; }
-#view-comunidade-eventos[data-event-theme="reveillon"] .event-gallery-section { order: 2; }
-#view-comunidade-eventos[data-event-theme="reveillon"] .event-user-action-card { order: 3; }
-#view-comunidade-eventos[data-event-theme="reveillon"] .event-details-grid { order: 4; }
-#view-comunidade-eventos[data-event-theme="piloto"] .event-user-action-card { order: 3; }
-#view-comunidade-eventos[data-event-theme="piloto"] .event-details-grid { order: 4; }
+
 #view-comunidade-eventos[data-event-theme="piloto"] .event-banner-card {
   min-height: 278px;
   border: 1px solid rgba(238, 196, 151, .28);
@@ -1852,12 +1830,9 @@
 
 /* Feed liberado depois da entrada no piloto */
 #event-votes-meta[hidden], #event-hashtag-help[hidden], #pilot-feed-shell[hidden], #post-event-photos-wrap[hidden], #pilot-entry-photo-upload[hidden] { display: none !important; }
-#view-comunidade-eventos[data-event-theme="piloto"] .event-hashtag-help { max-width: 65ch; margin: 0 0 14px; padding-left: 12px; border-left: 3px solid #f0d5b6; color: #f0e3d3; font-size: .83rem; }
-#view-comunidade-eventos[data-event-theme="piloto"][data-participating="true"] .event-banner-card,
-#view-comunidade-eventos[data-event-theme="piloto"][data-participating="true"] .event-details-grid,
-#view-comunidade-eventos[data-event-theme="piloto"][data-participating="true"] .event-user-action-card { display: none !important; }
-#view-comunidade-eventos[data-event-theme="piloto"] .pilot-feed-shell { order: 1; }
-#view-comunidade-eventos[data-event-theme="piloto"][data-participating="true"] .event-gallery-section { order: 2; padding: 0; border: 0; background: transparent; box-shadow: none; }
+#view-comunidade-eventos .event-hashtag-help { max-width: 65ch; margin: 0 0 14px; padding-left: 12px; border-left: 3px solid #f0d5b6; color: #f0e3d3; font-size: .83rem; }
+#view-comunidade-eventos[data-participating="true"] .event-user-action-card { display: none !important; }
+#view-comunidade-eventos[data-participating="true"] .event-gallery-section { padding: 0; border: 0; background: transparent; box-shadow: none; }
 .pilot-feed-header { max-width: 720px; margin: 6px auto 0; padding: 28px; border: 1px solid rgba(240,213,182,.2); border-radius: 22px; background: radial-gradient(circle at 85% 0, rgba(224,133,122,.18), transparent 38%), #193a31; }
 .pilot-feed-kicker { color: #f0d5b6; font-size: .69rem; font-weight: 800; letter-spacing: .18em; }
 .pilot-feed-header h2 { margin: 8px 0; color: #fff; font-family: 'Playfair Display', serif; font-size: clamp(1.7rem, 3vw, 2.45rem); }
@@ -1867,9 +1842,10 @@
 .pilot-feed-actions button + button { background: transparent; color: #f0d5b6; }
 .pilot-feed-actions button:hover { filter: brightness(1.1); }
 .pilot-feed-actions button[hidden] { display: none; }
-#view-comunidade-eventos[data-event-theme="piloto"][data-participating="true"] .event-gallery-section > .section-title-wrap { max-width: 720px; margin: 8px auto 0; }
-#view-comunidade-eventos[data-event-theme="piloto"] .event-gallery-grid.pilot-feed-list { display: flex; flex-direction: column; align-items: center; gap: 28px; margin-top: 20px; }
-.pilot-feed-post { width: min(100%, 640px); margin: 0 auto; overflow: hidden; border: 1px solid rgba(240,213,182,.19); border-radius: 20px; background: #142d26; box-shadow: 0 16px 36px rgba(4,15,12,.28); }
+#view-comunidade-eventos[data-participating="true"] .event-gallery-section > .section-title-wrap { max-width: 720px; margin: 8px auto 0; }
+#view-comunidade-eventos .event-gallery-grid.pilot-feed-list { display: flex; flex-direction: column; align-items: center; gap: 28px; margin-top: 20px; }
+#view-comunidade-eventos .pilot-feed-post { width: min(100%, 440px); max-width: 440px; margin-inline: auto; box-sizing: border-box; }
+.pilot-feed-post { width: min(100%, 440px); margin: 0 auto; overflow: hidden; border: 1px solid rgba(240,213,182,.19); border-radius: 20px; background: #142d26; box-shadow: 0 16px 36px rgba(4,15,12,.28); }
 .pilot-post-author { display: flex; align-items: center; gap: 11px; padding: 14px 18px; }
 .pilot-post-author-copy { display: grid; gap: 2px; min-width: 0; }
 .pilot-post-author-copy strong { color: #f4f2ed; font-size: .87rem; }
@@ -1885,9 +1861,9 @@
    ========================================================================= */
 
 /* Largura ampla aproveitando o espaço no Desktop */
-#view-comunidade-eventos[data-event-theme="piloto"] .pilot-feed-header,
-#view-comunidade-eventos[data-event-theme="piloto"][data-participating="true"] .event-gallery-section > .section-title-wrap,
-#view-comunidade-eventos[data-event-theme="piloto"] .pilot-feed-post,
+#view-comunidade-eventos .pilot-feed-header,
+#view-comunidade-eventos[data-participating="true"] .event-gallery-section > .section-title-wrap,
+#view-comunidade-eventos .pilot-feed-post,
 .pilot-competing-banner,
 .pilot-feed-tabs-row {
   width: min(100%, 860px);
@@ -1896,7 +1872,7 @@
   box-sizing: border-box;
 }
 
-#view-comunidade-eventos[data-event-theme="piloto"] .pilot-feed-header {
+#view-comunidade-eventos .pilot-feed-header {
   margin-inline: auto;
   padding: 24px 28px;
   border-radius: 18px;
@@ -2270,7 +2246,7 @@
 }
 
 /* Post do Evento (Design Nobre, Amplo e Moderno) */
-#view-comunidade-eventos[data-event-theme="piloto"] .event-gallery-grid.pilot-feed-list {
+#view-comunidade-eventos .event-gallery-grid.pilot-feed-list {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2353,7 +2329,7 @@
 }
 
 /* Carrossel de Mídia Estilo Instagram (1:1 Quadrado, Vídeo + Fotos unificados) */
-#view-comunidade-eventos[data-event-theme="piloto"] .pilot-carousel {
+#view-comunidade-eventos .pilot-carousel {
   position: relative;
   width: 100%;
   aspect-ratio: 1 / 1;
@@ -2362,7 +2338,7 @@
   background: #000;
   overflow: hidden;
 }
-#view-comunidade-eventos[data-event-theme="piloto"] .pilot-carousel-track {
+#view-comunidade-eventos .pilot-carousel-track {
   width: 100%;
   height: 100%;
   position: relative;
@@ -2460,7 +2436,7 @@
 }
 
 /* Conteúdo do Post */
-#view-comunidade-eventos[data-event-theme="piloto"] .pilot-post-content {
+#view-comunidade-eventos .pilot-post-content {
   padding: 20px 24px 22px;
 }
 .pilot-post-header-row {
@@ -2471,7 +2447,7 @@
   margin-bottom: 8px;
   flex-wrap: wrap;
 }
-#view-comunidade-eventos[data-event-theme="piloto"] .pilot-post-content h4 {
+#view-comunidade-eventos .pilot-post-content h4 {
   margin: 0;
   color: #fff;
   font-family: 'Playfair Display', serif;
@@ -2500,7 +2476,7 @@
 
 
 /* Barra de Ações Moderna e Espaçosa */
-#view-comunidade-eventos[data-event-theme="piloto"] .pilot-post-actions {
+#view-comunidade-eventos .pilot-post-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
