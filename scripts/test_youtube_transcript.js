@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { fetchYouTubeTranscript } = require("../Back-End/src/services/youtubeTranscript.service");
+const { fetchYouTubeTranscript, fetchYouTubeAudio } = require("../Back-End/src/services/youtubeTranscript.service");
 
 const captionUrl = "https://www.youtube.com/api/timedtext?v=ISxfm-4EHf4";
 const player = {
@@ -36,4 +36,25 @@ test("tenta iOS quando o cliente Android falha", async () => {
     };
     await fetchYouTubeTranscript("ISxfm-4EHf4", fetcher);
     assert.deepEqual(clients, ["ANDROID", "IOS"]);
+});
+
+test("obtém áudio direto mesmo quando o player não oferece legendas", async () => {
+    const mediaUrl = "https://rr1.googlevideo.com/videoplayback?id=teste";
+    const fetcher = async (url, options) => {
+        if (options.method === "POST") {
+            return { ok: true, json: async () => ({
+                playabilityStatus: { status: "OK" },
+                streamingData: { adaptiveFormats: [{
+                    mimeType: "audio/mp4; codecs=\"mp4a.40.2\"",
+                    contentLength: "4",
+                    url: mediaUrl
+                }] }
+            }) };
+        }
+        assert.equal(String(url), mediaUrl);
+        return new Response(new Uint8Array([1, 2, 3, 4]), { status: 200 });
+    };
+    const media = await fetchYouTubeAudio("ISxfm-4EHf4", fetcher);
+    assert.equal(media.audio.length, 4);
+    assert.equal(media.mimeType, "audio/mp4");
 });

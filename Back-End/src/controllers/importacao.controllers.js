@@ -1,5 +1,5 @@
 const { MODELS } = require("../services/openrouterModels");
-const { fetchYouTubeTranscript } = require("../services/youtubeTranscript.service");
+const { fetchYouTubeTranscript, fetchYouTubeAudio } = require("../services/youtubeTranscript.service");
 
 const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 const MAX_TRANSCRIPT_CHARS = 6000;
@@ -252,7 +252,14 @@ const transcribeYouTubeAudio = async (url) => {
     }
 
     try {
-        const { audio, mimeType, filename } = await downloadYouTubeAudio(url);
+        let media;
+        try {
+            media = await fetchYouTubeAudio(extractYouTubeId(url));
+        } catch (error) {
+            console.warn("[Importação] Download direto do áudio indisponível; tentando biblioteca de reprodução:", error.message);
+            media = await downloadYouTubeAudio(url);
+        }
+        const { audio, mimeType, filename } = media;
 
         const form = new FormData();
         form.append("file", new Blob([audio], { type: mimeType }), filename);
