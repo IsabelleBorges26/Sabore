@@ -328,7 +328,11 @@ ${source}`;
 
 const generateRecipeFromVideo = async (videoId) => {
     if (!process.env.GEMINI_API_KEY) throw new Error("GEMINI_API_KEY não configurada.");
-    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", {
+    let lastError;
+    const deadline = Date.now() + GEMINI_VIDEO_TIMEOUT_MS;
+    for (const model of ["gemini-3.5-flash-lite", "gemini-3.8-flash"]) {
+    try {
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: "POST",
         headers: {
             "Content-Type": "application/json",
@@ -341,12 +345,23 @@ const generateRecipeFromVideo = async (videoId) => {
             ] }],
             generationConfig: { responseMimeType: "application/json", temperature: 0.2 }
         }),
-        signal: AbortSignal.timeout(GEMINI_VIDEO_TIMEOUT_MS)
+        signal: AbortSignal.timeout(Math.max(1, Math.min(20000, deadline - Date.now())))
     });
     const body = await response.json();
-    if (!response.ok) throw new Error(`Gemini (${response.status}): ${body.error?.message || "falha ao analisar o vídeo"}`);
-    const content = body.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("");
+    if (!response.ok) {
+        const error = new Error(`Gemini (${response.status}): ${body.error?.message || "falha ao analisar o vídeo"}`);
+        error.status = response.status;
+        throw error;
+    }
+    const content = body.candidates?.[0]?.content?.parts?.filter(part => !part.thought).map(part => part.text || "").join("");
     return validateRecipe(parseRecipeJson(content));
+    } catch (error) {
+        lastError = error;
+        if ([401, 403].includes(error.status) || Date.now() >= deadline) throw error;
+        console.warn(`[Importação] Falha na análise de vídeo com ${model}:`, error.message);
+    }
+    }
+    throw lastError;
 };
 
 const generateRecipeFromTranscript = async (transcript) => {
@@ -454,13 +469,7 @@ const importar = async (req, res) => {
     try {
         let recipe;
         let transcript;
-        try {
-            transcript = reduceTranscript(await fetchYouTubeTranscript(videoId));
-        } catch (error) {
-            directTranscriptError = error;
-            console.info("[Importação] Legendas diretas indisponíveis; tentando outra rota:", error.message);
-        }
-        if (!transcript && process.env.GEMINI_API_KEY) {
+        if (process.env.GEMINI_API_KEY) {
             try {
                 recipe = await generateRecipeFromVideo(videoId);
             } catch (error) {
@@ -469,6 +478,12 @@ const importar = async (req, res) => {
             }
         }
         if (!recipe) {
+            try {
+                transcript = reduceTranscript(await fetchYouTubeTranscript(videoId));
+            } catch (error) {
+                directTranscriptError = error;
+                console.info("[Importação] Legendas diretas indisponíveis; tentando outra rota:", error.message);
+            }
             transcript ||= await getTranscriptForVideo(url, videoId);
             recipe = await generateRecipeFromTranscript(transcript);
         }
