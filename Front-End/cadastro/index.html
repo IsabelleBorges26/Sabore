@@ -7,6 +7,7 @@
   <link rel="icon" type="image/png" href="../assets/branding/LOGO SABORÉ.png">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="../assets/css/auth-feedback.css?v=20261201-layout">
 </head>
 <body>
 <div class="bg">
@@ -23,7 +24,7 @@
     <div class="left-hero">
       <div class="left-tagline">Comece sua jornada</div>
       <h1 class="left-title">Organize sua<br>vida <em>culinária</em><br>de uma vez.</h1>
-      <p class="left-desc">Crie sua conta gratuita e tenha acesso imediato à plataforma mais completa de receitas do Brasil.</p>
+      <p class="left-desc">Crie sua conta gratuita, confirme seu e-mail e comece a organizar suas receitas.</p>
       <div class="benefits-list">
         <div class="benefit-item">
           <div class="benefit-icon"><i class="fa-solid fa-bookmark" aria-hidden="true"></i></div>
@@ -57,6 +58,15 @@
         <h2 class="form-title">Criar sua<br>conta grátis</h2>
         <p class="form-sub">Já tem conta? <a href="../login/index.html">Entrar →</a></p>
       </div>
+      <div class="social-login" id="signup-social">
+        <button class="btn-social" type="button">
+          <img src="../assets/branding/Logo Google.png" alt="" class="social-icon-img"> Continuar com Google
+        </button>
+      </div>
+      <div class="divider" id="signup-divider">
+        <span class="divider-text">ou use seu e-mail</span>
+      </div>
+      <p id="signup-existing" class="email-hint" role="alert" hidden>Este e-mail já possui uma conta. <a href="../login/index.html">Entre com seu e-mail e senha</a>. Se ainda faltar confirmar o endereço, o login vai orientar essa etapa.</p>
       <form id="formCadastro">
         <div class="field-group">
           <div class="field">
@@ -72,6 +82,7 @@
               <span class="input-icon"><i class="fa-solid fa-envelope" aria-hidden="true"></i></span>
               <input type="email" id="email" placeholder="seu@email.com" autocomplete="email">
             </div>
+            <p class="email-hint">Use um e-mail que você acessa. Você precisará confirmá-lo para entrar.</p>
           </div>
           <div class="field">
             <label for="senha">Senha</label>
@@ -103,14 +114,6 @@
           Criar conta grátis
         </button>
       </form>
-      <div class="divider">
-        <span class="divider-text">ou cadastre-se com</span>
-      </div>
-      <div class="social-login">
-        <button class="btn-social">
-          <img src="../assets/branding/Logo Google.png" alt="Google" class="social-icon-img"> Google
-        </button>
-      </div>
       <div class="form-footer">
         <a href="../inicial/index.html">← Voltar ao início</a>
         ·
@@ -125,6 +128,7 @@
   <script>if (!window.supabase || !window.supabase.createClient) document.write('<script src="https://unpkg.com/@supabase/supabase-js@2"><\/script>');</script>
   <script src="../assets/js/supabase-config.js?v=20261111-auth-config"></script>
   <script src="../assets/js/api.js"></script>
-  <script src="script.js"></script>
+  <script src="../assets/js/auth-feedback.js?v=20261201-confirmation-page"></script>
+  <script src="script.js?v=20261201-confirmation-page"></script>
 </body>
 </html>

@@ -7,6 +7,7 @@
   <link rel="icon" type="image/png" href="../assets/branding/LOGO SABORÉ.png">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="../assets/css/auth-feedback.css">
 </head>
 <body>
 <div class="bg">
@@ -63,6 +64,9 @@
         <p class="form-sub">Não tem conta? <a href="../cadastro/index.html">Criar conta grátis →</a></p>
       </div>
       <p id="session-expired-message" role="status" hidden style="margin: 0 0 20px; padding: 12px 14px; border: 1px solid rgba(224, 133, 122, .45); border-radius: 10px; background: rgba(224, 133, 122, .12); color: #f7d4cd; font-size: .88rem; line-height: 1.5;">Sua sessão expirou após 10 minutos sem atividade. Entre novamente para continuar.</p>
+      <p id="login-error" role="alert" hidden></p>
+      <button id="resend-confirmation" class="btn-submit" type="button" hidden>Reenviar link de confirmação</button>
+      <p id="confirmation-message" role="status" hidden></p>
       <div id="profile-sync-error" role="alert" hidden style="margin: 0 0 20px; padding: 12px 14px; border: 1px solid rgba(224, 133, 122, .45); border-radius: 10px; background: rgba(224, 133, 122, .12); color: #f7d4cd; font-size: .88rem; line-height: 1.5;">
         <span id="profile-sync-error-text"></span>
         <button id="retry-profile-sync" type="button" style="display: block; margin-top: 10px; padding: 8px 12px; border: 1px solid currentColor; border-radius: 8px; background: transparent; color: inherit; cursor: pointer;">Tentar abrir minha conta</button>
@@ -118,6 +122,7 @@
   <script>if (!window.supabase || !window.supabase.createClient) document.write('<script src="https://unpkg.com/@supabase/supabase-js@2"><\/script>');</script>
   <script src="../assets/js/supabase-config.js?v=20261111-auth-config"></script>
   <script src="../assets/js/api.js"></script>
-  <script src="script.js"></script>
+  <script src="../assets/js/auth-feedback.js?v=20261201-confirmation-page"></script>
+  <script src="script.js?v=20261201-confirmation-page"></script>
 </body>
 </html>

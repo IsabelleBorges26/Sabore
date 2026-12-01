@@ -391,6 +391,19 @@
   border-radius: 50%;
   object-fit: cover;
   border: 2px solid var(--glass-border);
+  display: block;
+}
+
+.podium-avatar-initial {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, rgba(203, 93, 45, 0.28), rgba(240, 213, 182, 0.14));
+  color: #F0D5B6;
+  font-weight: 700;
+  font-size: 1.7rem;
+  user-select: none;
+  border-color: rgba(203, 93, 45, 0.45);
 }
 
 .podium-card.rank-1 .podium-avatar {
@@ -512,12 +525,36 @@
   gap: 12px;
 }
 
+.user-cell-avatar-wrap {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
 .user-cell-avatar {
-  width: 40px;
-  height: 40px;
+  width: 100%;
+  height: 100%;
   border-radius: 50%;
   object-fit: cover;
   border: 1.5px solid var(--glass-border);
+  display: block;
+}
+
+.user-cell-avatar-initial {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, rgba(203, 93, 45, 0.28), rgba(240, 213, 182, 0.14));
+  color: #F0D5B6;
+  font-weight: 700;
+  font-size: 0.95rem;
+  user-select: none;
+  border-color: rgba(203, 93, 45, 0.45);
 }
 
 .user-cell-name {

@@ -800,23 +800,25 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const followAuthorBtn = card.querySelector('.follow-author-btn');
       if (followAuthorBtn) {
-        const chef = userState.chefs.find(item => item.id === rec.authorId);
+        const chef = userState.chefs.find(item => String(item.id) === String(rec.authorId));
+        const isFollowingAuthor = () => userState.followingIds.has(String(rec.authorId)) || Boolean(chef?.followed);
         const updateFollowButton = (following) => {
           followAuthorBtn.innerHTML = following
             ? '<i class="fa-solid fa-user-check"></i> Seguindo'
             : '<i class="fa-solid fa-user-plus"></i> Seguir';
           followAuthorBtn.classList.toggle('following', following);
         };
-        updateFollowButton(Boolean(chef?.followed));
+        updateFollowButton(isFollowingAuthor());
         followAuthorBtn.addEventListener('click', async (event) => {
           event.stopPropagation();
           try {
-            const following = !chef?.followed;
+            const following = !isFollowingAuthor();
             await (following ? api.post(`/social/seguir/${rec.authorId}`, {}) : api.delete(`/social/seguir/${rec.authorId}`));
             if (chef) chef.followed = following;
             if (following) userState.followingIds.add(String(rec.authorId));
             else userState.followingIds.delete(String(rec.authorId));
             updateFollowButton(following);
+            window.dispatchEvent(new CustomEvent('sabore:follow-changed', { detail: { userId: rec.authorId, following } }));
           } catch (error) {
             alert(`Não foi possível atualizar o seguimento: ${error.message}`);
           }

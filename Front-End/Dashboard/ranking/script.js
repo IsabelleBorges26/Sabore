@@ -168,6 +168,24 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  function escapeHtmlAttr(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  function renderRankingAvatar(foto, nome, baseClass, initialClass) {
+    const safeName = escapeHtmlAttr(nome || 'Usuário');
+    const initial = escapeHtmlAttr(((nome || 'U').trim().charAt(0) || 'U').toUpperCase());
+    if (foto) {
+      const safeFoto = escapeHtmlAttr(foto);
+      return `<img src="${safeFoto}" alt="Foto de ${safeName}" class="${baseClass}" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex';"><span class="${baseClass} ${initialClass}" style="display:none">${initial}</span>`;
+    }
+    return `<span class="${baseClass} ${initialClass}">${initial}</span>`;
+  }
+
   function renderizarPodium(top5) {
     const grid = document.getElementById('podium-cards-grid');
     if (!grid) return;
@@ -185,13 +203,10 @@ document.addEventListener('DOMContentLoaded', () => {
     top5.forEach((item, idx) => {
       const card = document.createElement('div');
       card.className = `podium-card rank-${idx + 1}`;
-      const defaultAvatar = '../../assets/branding/LOGO SABORÉ.png';
-      const avatarSrc = item.foto || defaultAvatar;
-
       card.innerHTML = `
         <div class="podium-rank-badge">${item.posicao}º</div>
         <div class="podium-avatar-wrap">
-          <img src="${avatarSrc}" alt="${item.nome}" class="podium-avatar">
+          ${renderRankingAvatar(item.foto, item.nome, 'podium-avatar', 'podium-avatar-initial')}
           ${item.posicao === 1 ? '<i class="fa-solid fa-crown podium-crown-icon" style="color: #FFD700; filter: drop-shadow(0 0 8px rgba(255,215,0,0.6));"></i>' : ''}
         </div>
         <h4 class="podium-user-name" title="${item.nome}">${api.renderUserIdentity(item.nome, item.plano)}</h4>
@@ -224,7 +239,6 @@ document.addEventListener('DOMContentLoaded', () => {
       if (isMe) tr.classList.add('current-user-row');
       if (r.naZonaPro) tr.classList.add('zone-pro-row');
 
-      const avatarSrc = r.foto || '../../assets/branding/LOGO SABORÉ.png';
       const crownIcon = r.posicao <= 5 ? '<i class="fa-solid fa-star" style="color: #FFD700; font-size: 0.8rem; margin-left: 4px;" title="Zona PRO"></i>' : '';
 
       tr.innerHTML = `
@@ -236,8 +250,8 @@ document.addEventListener('DOMContentLoaded', () => {
         </td>
         <td>
           <div class="user-cell">
-            <div style="width: 32px; height: 32px; display: inline-flex; overflow: hidden; border-radius: 50%;">
-              <img src="${avatarSrc}" alt="${r.nome}" class="user-cell-avatar">
+            <div class="user-cell-avatar-wrap">
+              ${renderRankingAvatar(r.foto, r.nome, 'user-cell-avatar', 'user-cell-avatar-initial')}
             </div>
             <span class="user-cell-name">${api.renderUserIdentity(r.nome, r.plano)}</span>
             ${isMe ? '<span class="user-cell-me-tag">Você</span>' : ''}

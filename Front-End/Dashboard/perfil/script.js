@@ -70,12 +70,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
     if (largeAvatarEl) {
-      if (url) {
-        largeAvatarEl.src = url;
-        largeAvatarEl.style.display = 'block';
-        const ph = largeAvatarEl.parentElement ? largeAvatarEl.parentElement.querySelector('.large-avatar-placeholder') : null;
-        if (ph) ph.remove();
-      } else {
+      const showLargePlaceholder = () => {
         largeAvatarEl.style.display = 'none';
         const wrap = largeAvatarEl.parentElement;
         if (wrap) {
@@ -88,6 +83,15 @@ document.addEventListener('DOMContentLoaded', () => {
           const targetName = isViewingOther ? (document.querySelector('.perfil-user-card h2')?.textContent || 'U') : (user.nome || 'U');
           ph.textContent = targetName ? targetName.trim().charAt(0).toUpperCase() : 'U';
         }
+      };
+      if (url) {
+        largeAvatarEl.onerror = showLargePlaceholder;
+        largeAvatarEl.src = url;
+        largeAvatarEl.style.display = 'block';
+        const ph = largeAvatarEl.parentElement ? largeAvatarEl.parentElement.querySelector('.large-avatar-placeholder') : null;
+        if (ph) ph.remove();
+      } else {
+        showLargePlaceholder();
       }
     }
     if (removeAvatarBtn) {
@@ -1134,7 +1138,7 @@ async function loadProfileRanking() {
       const followersVal = document.getElementById('profile-followers-count');
       const followingVal = document.getElementById('profile-following-count');
       try {
-        const socialEndpoint = isViewingOther ? `/social/resumo/${targetUserId}` : '/social/meu-resumo';
+        const socialEndpoint = isViewingOther ? `/social/perfis/${targetUserId}` : '/social/meu-resumo';
         const social = await api.get(socialEndpoint);
         if (followersVal) followersVal.textContent = social.seguidores || 0;
         if (followingVal) followingVal.textContent = social.seguindo || 0;
@@ -1216,10 +1220,15 @@ async function loadProfileRanking() {
               <span style="font-size:0.75rem;color:rgba(242,244,243,0.4)">Compartilhe suas receitas na comunidade para atrair novos fãs!</span>
             </div>`;
         } else {
-          followersList.innerHTML = followers.map(item => `
+          followersList.innerHTML = followers.map(item => {
+            const initial = escapeHtml((item.nome || 'U').trim().charAt(0).toUpperCase() || 'U');
+            const avatarHtml = item.foto
+              ? `<img src="${escapeHtml(item.foto)}" alt="${escapeHtml(item.nome)}" class="social-user-avatar" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex';"><div class="social-user-placeholder" style="display:none">${initial}</div>`
+              : `<div class="social-user-placeholder">${initial}</div>`;
+            return `
             <div class="social-item-row" data-user-id="${item.id}">
-              <div class="social-user-details">
-                ${item.foto ? `<img src="${item.foto}" alt="${item.nome}" class="social-user-avatar">` : `<div class="social-user-placeholder">${(item.nome || 'U').charAt(0).toUpperCase()}</div>`}
+              <div class="social-user-details" style="cursor:pointer">
+                ${avatarHtml}
                 <div class="social-user-names">
                   <h4>${api.renderUserIdentity(item.nome, item.plano)}</h4>
                   <span>Seguindo você desde ${new Date(item.desde || Date.now()).toLocaleDateString('pt-BR')}</span>
@@ -1228,8 +1237,14 @@ async function loadProfileRanking() {
               <button class="btn-social-action btn-remove-follower" data-id="${item.id}" type="button" title="Remover este usuário dos seus seguidores">
                 <i class="fa-solid fa-user-xmark"></i> Remover
               </button>
-            </div>
-          `).join('');
+            </div>`;
+          }).join('');
+          followersList.querySelectorAll('.social-user-details').forEach(row => {
+            row.addEventListener('click', () => {
+              const uid = row.closest('.social-item-row')?.dataset.userId;
+              if (uid) api.openUserProfile(uid);
+            });
+          });
 
           followersList.querySelectorAll('.btn-remove-follower').forEach(btn => {
             btn.addEventListener('click', async (e) => {
@@ -1281,10 +1296,15 @@ async function loadProfileRanking() {
               <span style="font-size:0.75rem;color:rgba(242,244,243,0.4)">Visite a página <strong>Comunidade</strong> para descobrir chefs e criações incríveis!</span>
             </div>`;
         } else {
-          followingList.innerHTML = following.map(item => `
+          followingList.innerHTML = following.map(item => {
+            const initial = escapeHtml((item.nome || 'U').trim().charAt(0).toUpperCase() || 'U');
+            const avatarHtml = item.foto
+              ? `<img src="${escapeHtml(item.foto)}" alt="${escapeHtml(item.nome)}" class="social-user-avatar" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex';"><div class="social-user-placeholder" style="display:none">${initial}</div>`
+              : `<div class="social-user-placeholder">${initial}</div>`;
+            return `
             <div class="social-item-row" data-user-id="${item.id}">
-              <div class="social-user-details">
-                ${item.foto ? `<img src="${item.foto}" alt="${item.nome}" class="social-user-avatar">` : `<div class="social-user-placeholder">${(item.nome || 'U').charAt(0).toUpperCase()}</div>`}
+              <div class="social-user-details" style="cursor:pointer">
+                ${avatarHtml}
                 <div class="social-user-names">
                   <h4>${api.renderUserIdentity(item.nome, item.plano)}</h4>
                   <span>${item.receitasPublicas !== undefined ? `${item.receitasPublicas} receitas publicadas` : 'Membro da comunidade'}</span>
@@ -1293,8 +1313,14 @@ async function loadProfileRanking() {
               <button class="btn-social-action unfollow btn-unfollow-user" data-id="${item.id}" type="button" title="Deixar de seguir este usuário">
                 <i class="fa-solid fa-user-minus"></i> Deixar de seguir
               </button>
-            </div>
-          `).join('');
+            </div>`;
+          }).join('');
+          followingList.querySelectorAll('.social-user-details').forEach(row => {
+            row.addEventListener('click', () => {
+              const uid = row.closest('.social-item-row')?.dataset.userId;
+              if (uid) api.openUserProfile(uid);
+            });
+          });
 
           followingList.querySelectorAll('.btn-unfollow-user').forEach(btn => {
             btn.addEventListener('click', async (e) => {
@@ -1326,6 +1352,7 @@ async function loadProfileRanking() {
   }
 
   function openSocialConnectionsModal(initialTab = 'followers') {
+    if (isViewingOther) return;
     openModal('followers-modal');
     loadSocialTab(initialTab);
   }

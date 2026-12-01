@@ -57,6 +57,12 @@ if (passwordInput) {
 }
 
 const formCadastro = document.getElementById('formCadastro');
+const existingAccount = document.getElementById('signup-existing');
+const showExistingAccount = () => {
+  existingAccount.hidden = false;
+  btnCadastro.textContent = 'Criar conta grátis';
+  btnCadastro.disabled = false;
+};
 const handleCadastroSubmit = async (e) => {
   if (e) e.preventDefault();
   const nome = document.getElementById('nome').value.trim();
@@ -68,18 +74,31 @@ const handleCadastroSubmit = async (e) => {
 
   btnCadastro.textContent = 'Criando conta...';
   btnCadastro.disabled = true;
+  existingAccount.hidden = true;
   try {
     const { data, error } = await authClient.auth.signUp({
       email,
       password,
       options: { data: { full_name: nome }, emailRedirectTo: getRedirectUrl() }
     });
-    if (error) throw error;
-    if (data.session) return finishAuthentication(data.session);
-    alert('Conta criada. Verifique seu e-mail para confirmar o cadastro antes de entrar.');
-    window.location.href = '../login/index.html';
+    if (error) {
+      if (['user_already_exists', 'email_exists'].includes(error.code) || /user already registered/i.test(error.message || '')) {
+        showExistingAccount();
+        return;
+      }
+      throw error;
+    }
+    if (data.session) return await finishAuthentication(data.session);
+    if (!data.user) throw new Error('Não foi possível concluir o cadastro. Tente novamente.');
+    // Supabase can obscure a repeated signup with a user containing no identities.
+    if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      showExistingAccount();
+      return;
+    }
+    sessionStorage.setItem('sabore_pending_email', email);
+    window.location.replace('../confirmar-email/index.html');
   } catch (error) {
-    alert(error.message || 'Não foi possível criar a conta.');
+    alert(window.authErrorMessage(error));
     btnCadastro.textContent = 'Criar conta grátis';
     btnCadastro.disabled = false;
   }
@@ -98,7 +117,7 @@ if (btnGoogle) {
     btnGoogle.disabled = true;
     const { error } = await authClient.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: getRedirectUrl() } });
     if (error) {
-      alert(error.message || 'Não foi possível iniciar o cadastro com Google.');
+      alert(window.authErrorMessage(error));
       btnGoogle.innerHTML = defaultGoogleButton;
       btnGoogle.disabled = false;
     }

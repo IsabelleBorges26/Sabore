@@ -1,0 +1,26 @@
+.email-hint { font-size: 0.75rem; line-height: 1.5; color: rgba(242, 244, 243, 0.55); }
+.signup-pending { color: rgba(242, 244, 243, 0.8); line-height: 1.6; }
+.signup-pending-icon { color: var(--accent); font-size: 2rem; margin-bottom: 12px; }
+.signup-pending h3 { color: var(--light); font-size: 1.2rem; margin-bottom: 12px; }
+.signup-pending p + p { margin-top: 12px; }
+.signup-pending strong { color: var(--light); overflow-wrap: anywhere; }
+.pending-login, .pending-retry { display: block; text-align: center; text-decoration: none; border-radius: 12px; padding: 12px; margin-top: 18px; }
+.pending-login { background: var(--accent); color: var(--dark); font-weight: 700; }
+.pending-retry { color: var(--accent); margin-top: 6px; }
+#login-error { margin: 0 0 20px; padding: 12px 14px; border: 1px solid rgba(224, 133, 122, 0.45); border-radius: 10px; background: rgba(224, 133, 122, 0.12); color: #f7d4cd; font-size: 0.88rem; line-height: 1.5; }
+[hidden] { display: none !important; }
+#resend-confirmation { margin: 12px 0; }
+#resend-confirmation:disabled { opacity: 0.65; cursor: wait; }
+#confirmation-message { font-size: 0.85rem; line-height: 1.6; margin: 12px 0; }
+#signup-existing { margin-bottom: 18px; padding: 14px; border: 1px solid var(--accent); border-radius: 12px; color: var(--light); }
+#signup-existing a { color: var(--accent); }
+/* Authentication forms must remain reachable on short screens and browser zoom. */
+html, body { height: auto; min-height: 100%; overflow-x: hidden; overflow-y: auto; }
+.page { min-height: 100dvh; }
+.right-panel { min-width: 0; }
+.form-card { min-width: 0; }
+@media (min-width: 769px) and (max-height: 850px) {
+  .right-panel { padding: 24px; }
+  .form-card { padding: 28px; }
+  .form-top { margin-bottom: 20px; }
+}

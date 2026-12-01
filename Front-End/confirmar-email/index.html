@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Confirme seu e-mail — Saboré</title>
+  <link rel="stylesheet" href="../cadastro/style.css">
+  <link rel="stylesheet" href="../assets/css/auth-feedback.css">
+  <style>html,body{overflow:auto}.confirmation-page{min-height:100dvh;display:grid;place-items:center;padding:24px}.form-card{max-width:520px}.form-title{margin-bottom:20px}.signup-pending p{margin-bottom:16px}.confirmation-email{overflow-wrap:anywhere}#confirmation-status{margin:20px 0;color:var(--secondary)}.pending-login{width:100%;border:0;font:inherit;cursor:pointer}</style>
+</head>
+<body>
+  <main class="confirmation-page">
+    <section class="form-card signup-pending" aria-labelledby="confirmation-title">
+      <p class="form-greeting">Falta só confirmar seu e-mail</p>
+      <h1 class="form-title" id="confirmation-title">Abra seu e-mail para ativar a conta</h1>
+      <div id="pending-instructions">
+        <p>Procure a mensagem de confirmação do Saboré em <strong class="confirmation-email" id="pending-email"></strong>.</p>
+        <p>Abra a mensagem e clique no link de confirmação. Só depois desse passo sua conta estará pronta para entrar.</p>
+        <p>Não encontrou? Confira também a pasta de spam ou lixo eletrônico.</p>
+      </div>
+      <p id="confirmation-status" role="status" aria-live="polite">Aguardando você confirmar o e-mail…</p>
+      <button id="resend-confirmation" class="btn-submit" type="button">Reenviar link de confirmação</button>
+      <p id="confirmation-message" role="status" hidden></p>
+      <button id="open-account" class="pending-login" type="button" hidden>Abrir minha conta</button>
+      <a class="pending-retry" href="../cadastro/index.html">Corrigir endereço de e-mail</a>
+      <p class="form-sub">Confirmou em outro navegador ou dispositivo? <a href="../login/index.html">Entrar com minha senha</a></p>
+    </section>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>if (!window.supabase || !window.supabase.createClient) document.write('<script src="https://unpkg.com/@supabase/supabase-js@2"><\/script>');</script>
+  <script src="../assets/js/supabase-config.js?v=20261111-auth-config"></script>
+  <script src="../assets/js/api.js"></script>
+  <script src="../assets/js/auth-feedback.js?v=20261201-confirmation-page"></script>
+  <script src="script.js?v=20261201-confirmation-page"></script>
+</body>
+</html>

@@ -21,6 +21,10 @@ const btnLogin = document.getElementById('btnLogin');
 const btnGoogle = document.querySelector('.btn-social');
 const defaultGoogleButton = '<img src="../assets/branding/Logo Google.png" alt="Google" class="social-icon-img"> Google';
 const expiredMessage = document.getElementById('session-expired-message');
+const loginError = document.getElementById('login-error');
+const resendConfirmation = document.getElementById('resend-confirmation');
+window.bindConfirmationResend(resendConfirmation,
+  () => document.getElementById('email').value, document.getElementById('confirmation-message'));
 const profileSyncError = document.getElementById('profile-sync-error');
 const profileSyncErrorText = document.getElementById('profile-sync-error-text');
 const retryProfileSync = document.getElementById('retry-profile-sync');
@@ -46,6 +50,20 @@ const showProfileSyncError = (error) => {
   if (!profileSyncError || !profileSyncErrorText) return;
   profileSyncErrorText.textContent = `Sua conta foi autenticada, mas não foi possível carregar o perfil: ${error.message || 'servidor indisponível.'}`;
   profileSyncError.hidden = false;
+};
+
+const showLoginError = (error) => {
+  if (!loginError) return;
+  if (error.code === 'email_not_confirmed' || /email not confirmed/i.test(error.message || '')) {
+    sessionStorage.setItem('sabore_pending_email', document.getElementById('email').value.trim());
+    window.location.assign('../confirmar-email/index.html');
+    return;
+  } else if (error.code === 'invalid_credentials' || /invalid login credentials/i.test(error.message || '')) {
+    loginError.textContent = 'E-mail ou senha não reconhecidos. Confira os dados digitados. Se acabou de se cadastrar, procure também o link de confirmação no seu e-mail.';
+  } else {
+    loginError.textContent = window.authErrorMessage(error);
+  }
+  loginError.hidden = false;
 };
 
 if (retryProfileSync) {
@@ -89,6 +107,8 @@ const handleLoginSubmit = async (e) => {
   if (!email || !password) return alert('Por favor, preencha todos os campos.');
   if (!authClient) return alert(window.SABORE_SUPABASE_CONFIG_ERROR || 'Supabase Auth não inicializado. Atualize a página e tente novamente.');
 
+  if (loginError) loginError.hidden = true;
+  resendConfirmation.hidden = true;
   setLoginButton(true);
   let authenticated = false;
   try {
@@ -98,7 +118,7 @@ const handleLoginSubmit = async (e) => {
     await finishAuthentication(data.session);
   } catch (error) {
     if (authenticated) showProfileSyncError(error);
-    else alert(error.message || 'Não foi possível entrar na conta.');
+    else showLoginError(error);
     setLoginButton(false);
   }
 };
@@ -119,7 +139,7 @@ if (btnGoogle) {
       options: { redirectTo: getRedirectUrl() }
     });
     if (error) {
-      alert(error.message || 'Não foi possível iniciar o login com Google.');
+      alert(window.authErrorMessage(error));
       btnGoogle.innerHTML = defaultGoogleButton;
       btnGoogle.disabled = false;
     }
@@ -138,7 +158,3 @@ if (authClient && !api.sessionExpiredOnLoad && new URLSearchParams(window.locati
     }
   });
 }
-
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && btnLogin && !btnLogin.disabled) btnLogin.click();
-});

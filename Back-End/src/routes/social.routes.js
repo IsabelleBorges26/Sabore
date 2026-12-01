@@ -16,6 +16,7 @@ const {
 const router = express.Router();
 router.get("/perfis", authMiddleware, listarPerfis);
 router.get("/perfis/:usuarioId", authMiddleware, detalharPerfil);
+router.get("/resumo/:usuarioId", authMiddleware, detalharPerfil);
 router.get("/meu-resumo", authMiddleware, meuResumo);
 router.get("/meus-seguidores", authMiddleware, meusSeguidores);
 router.get("/meus-seguindo", authMiddleware, meusSeguindo);

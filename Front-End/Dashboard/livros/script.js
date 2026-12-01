@@ -321,6 +321,22 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   const newBookBtnMain = document.getElementById('new-book-btn');
   const newBookForm = document.getElementById('new-book-form');
+  const iconForBookTitle = (title) => {
+    const value = title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const categories = [
+      [/cafe|manha|matinal|cha/, 'fa-solid fa-mug-hot'],
+      [/doce|sobremesa|bolo|chocolate|brigadeiro/, 'fa-solid fa-cake-candles'],
+      [/salada|fit|saudavel|vegetar|vegan|legume/, 'fa-solid fa-leaf'],
+      [/pizza|massa|macarrao|lasanha/, 'fa-solid fa-pizza-slice'],
+      [/jantar|almoco|prato|carne|frango/, 'fa-solid fa-bowl-food'],
+      [/bebida|drink|suco|coquetel/, 'fa-solid fa-martini-glass-citrus'],
+      [/lanche|hamburg|fast food|sanduiche/, 'fa-solid fa-burger'],
+      [/peixe|fruto do mar|sushi|camarao/, 'fa-solid fa-fish'],
+      [/pao|padaria|massa/, 'fa-solid fa-bread-slice'],
+      [/sopa|caldo|creme/, 'fa-solid fa-bowl-rice']
+    ];
+    return categories.find(([pattern]) => pattern.test(value))?.[1] || 'fa-solid fa-book-open';
+  };
   if (newBookBtnMain) {
     newBookBtnMain.addEventListener('click', () => openModal('add-book-modal'));
   }
@@ -328,7 +344,7 @@ document.addEventListener('DOMContentLoaded', () => {
     newBookForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const title = document.getElementById('book-title').value.trim();
-      const emoji = document.getElementById('book-emoji-select').value;
+      const emoji = iconForBookTitle(title);
       const visibility = document.getElementById('book-visibility').value;
       if (!title) return;
       try {
