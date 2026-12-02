@@ -28,18 +28,82 @@ function parseJSONRecipe(text) {
     const cleanTrailingCommas = (str) => {
         return str.replace(/,(\s*[\]}])/g, '$1');
     };
-    try {
-        return JSON.parse(cleanTrailingCommas(cleanText));
-    } catch (e) {
-        const start = cleanText.indexOf('{');
-        const end = cleanText.lastIndexOf('}');
-        if (start !== -1 && end !== -1 && end > start) {
-            const potentialJson = cleanText.substring(start, end + 1);
-            try {
-                return JSON.parse(cleanTrailingCommas(potentialJson));
-            } catch (innerErr) {
-                console.error("Inner JSON parsing failed:", innerErr);
+    const escapeRawNewlinesInStrings = (str) => {
+        let out = '';
+        let inString = false;
+        let escaped = false;
+        for (let i = 0; i < str.length; i++) {
+            const ch = str[i];
+            if (escaped) {
+                out += ch;
+                escaped = false;
+                continue;
             }
+            if (ch === '\\') {
+                out += ch;
+                escaped = true;
+                continue;
+            }
+            if (ch === '"') {
+                inString = !inString;
+                out += ch;
+                continue;
+            }
+            if (inString && ch === '\n') { out += '\\n'; continue; }
+            if (inString && ch === '\r') { out += '\\r'; continue; }
+            if (inString && ch === '\t') { out += '\\t'; continue; }
+            out += ch;
+        }
+        return out;
+    };
+    const tryParse = (str) => {
+        const cleaned = cleanTrailingCommas(str);
+        try {
+            return JSON.parse(cleaned);
+        } catch {
+            return JSON.parse(cleanTrailingCommas(escapeRawNewlinesInStrings(cleaned)));
+        }
+    };
+    try {
+        return tryParse(cleanText);
+    } catch (e) {
+        // Tenta localizar qualquer objeto JSON válido dentro do texto (mesmo se houver texto antes/depois)
+        let searchFrom = 0;
+        while (searchFrom < cleanText.length) {
+            const start = cleanText.indexOf('{', searchFrom);
+            if (start === -1) break;
+            const end = cleanText.lastIndexOf('}');
+            if (end > start) {
+                const candidate = cleanText.substring(start, end + 1);
+                try {
+                    return tryParse(candidate);
+                } catch {
+                    // Tenta também fechar até o primeiro '}' balanceado a partir de start
+                    let depth = 0;
+                    let inStr = false;
+                    let esc = false;
+                    for (let i = start; i < cleanText.length; i++) {
+                        const ch = cleanText[i];
+                        if (esc) { esc = false; continue; }
+                        if (ch === '\\') { esc = true; continue; }
+                        if (ch === '"') { inStr = !inStr; continue; }
+                        if (!inStr) {
+                            if (ch === '{') depth++;
+                            else if (ch === '}') {
+                                depth--;
+                                if (depth === 0) {
+                                    try {
+                                        return tryParse(cleanText.substring(start, i + 1));
+                                    } catch {
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            searchFrom = start + 1;
         }
         throw e;
     }
@@ -167,12 +231,15 @@ Diretrizes de resposta:
         });
         let recipe = null;
         let lastError = null;
-        for (const model of MODELS) {
+        const modelQueue = [...MODELS, MODELS[MODELS.length - 1]];
+        for (const model of modelQueue) {
             try {
                 console.log(`[Chef IA] Enviando requisição para o modelo ${model}...`);
                 const response = await openrouter.chat.send({
                     chatRequest: {
                         model: model,
+                        temperature: 0.25,
+                        maxCompletionTokens: 2500,
                         messages: [
                             { role: "system", content: systemPrompt },
                             ...sanitizedHistory,
@@ -181,18 +248,27 @@ Diretrizes de resposta:
                     }
                 });
                 const choice = response.choices?.[0]?.message;
-                const content = choice?.content?.trim() || choice?.reasoning?.trim();
-                if (!content) {
-                    throw new Error("O modelo retornou uma resposta vazia.");
+                const content = choice?.content?.trim() || (choice?.reasoning?.includes("{") ? choice.reasoning.trim() : "");
+                if (!content || !content.includes("{")) {
+                    throw new Error("O modelo não retornou JSON válido.");
                 }
                 try {
                     const parsed = parseJSONRecipe(content);
                     if (typeof parsed?.isRecipe !== "boolean") throw new Error("Resposta incompleta do modelo.");
                     if (parsed.isRecipe) {
-                        const hasMulti = Array.isArray(parsed.recipes) && parsed.recipes.length > 0 && parsed.recipes.every(r => r && r.title && Array.isArray(r.ingredients) && r.ingredients.length && Array.isArray(r.steps) && r.steps.length);
+                        const validRecipes = Array.isArray(parsed.recipes)
+                            ? parsed.recipes.filter(r => r && r.title && Array.isArray(r.ingredients) && r.ingredients.length && Array.isArray(r.steps) && r.steps.length)
+                            : [];
+                        const hasMulti = validRecipes.length > 0;
                         const hasSingle = Boolean(parsed.title && Array.isArray(parsed.ingredients) && parsed.ingredients.length && Array.isArray(parsed.steps) && parsed.steps.length);
-                        if (!hasMulti && !hasSingle) {
-                            throw new Error("Receita incompleta do modelo.");
+                        if (hasMulti) {
+                            parsed.recipes = validRecipes;
+                        } else if (!hasSingle) {
+                            if (String(parsed.message || "").trim()) {
+                                parsed.isRecipe = false;
+                            } else {
+                                throw new Error("Receita incompleta do modelo.");
+                            }
                         }
                     }
                     if (!parsed.isRecipe && !String(parsed.message || "").trim()) throw new Error("Mensagem vazia do modelo.");
@@ -209,7 +285,11 @@ Diretrizes de resposta:
             }
         }
         if (!recipe) {
-            throw new Error(lastError ? lastError.message : "Todos os modelos do OpenRouter falharam.");
+            const msg = lastError?.message || "";
+            if (/JSON|Unexpected token|Unterminated/i.test(msg)) {
+                throw new Error("A IA retornou uma resposta fora do formato esperado. Tente enviar novamente.");
+            }
+            throw new Error(msg || "Todos os modelos do OpenRouter falharam.");
         }
         if (typeof req.consumirQuotaIA === "function") {
             await req.consumirQuotaIA().catch(e => console.error("[IA] Erro ao debitar uso:", e));
