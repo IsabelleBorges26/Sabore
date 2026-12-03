@@ -70,6 +70,27 @@ const EVENTOS_INICIAIS = [
 ];
 
 const LOCAL_STORE_PATH = path.resolve(__dirname, "..", "data", "eventos_store.json");
+const EVENTO_PARTICIPACAO_PREFIX = "EVENTO_ESPECIAL_";
+
+async function carregarParticipantesPersistidos(store, eventoId = null) {
+  const participacoes = await prisma.desafioParticipacao.findMany({
+    where: {
+      desafioChave: eventoId === null
+        ? { startsWith: EVENTO_PARTICIPACAO_PREFIX }
+        : `${EVENTO_PARTICIPACAO_PREFIX}${Number(eventoId)}`
+    },
+    select: { desafioChave: true, usuarioId: true, createdAt: true }
+  });
+  const existentes = new Set(store.participantes.map(p => `${Number(p.eventoId)}:${Number(p.usuarioId)}`));
+  for (const participacao of participacoes) {
+    const id = Number(participacao.desafioChave.slice(EVENTO_PARTICIPACAO_PREFIX.length));
+    if (!Number.isInteger(id)) continue;
+    const chave = `${id}:${participacao.usuarioId}`;
+    if (existentes.has(chave)) continue;
+    store.participantes.push({ eventoId: id, usuarioId: participacao.usuarioId, createdAt: participacao.createdAt });
+    existentes.add(chave);
+  }
+}
 
 function carregarStoreEventos() {
   try {
@@ -149,8 +170,9 @@ function calcularFaseEvento(evento, dataRef = new Date()) {
 /**
  * Lista todos os eventos especiais com contagens e fase atual
  */
-function listarEventos(usuarioId = null) {
+async function listarEventos(usuarioId = null) {
   const store = carregarStoreEventos();
+  await carregarParticipantesPersistidos(store);
   const eventos = store.eventos.map(ev => {
     const fase = calcularFaseEvento(ev);
     const entradasAprovadas = store.entradas.filter(e => e.eventoId === ev.id && e.status === "APROVADA");
@@ -195,6 +217,7 @@ async function obterEventoPorId(eventoId, usuarioId = null) {
   const idNum = Number(eventoId);
   const evento = store.eventos.find(e => e.id === idNum);
   if (!evento) return null;
+  await carregarParticipantesPersistidos(store, idNum);
 
   const fase = calcularFaseEvento(evento);
   const entradas = store.entradas.filter(e => e.eventoId === idNum && e.status === "APROVADA");
@@ -394,18 +417,19 @@ async function obterEventoPorId(eventoId, usuarioId = null) {
 
 const normalizarReceita = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
-function validarEntradaPiloto(store, eventoId, usuarioId) {
+async function validarEntradaPiloto(store, eventoId, usuarioId) {
   const evId = Number(eventoId);
   const uId = Number(usuarioId);
   const evento = store.eventos.find(e => e.id === evId);
   if (!evento) throw new Error("Evento não encontrado.");
+  await carregarParticipantesPersistidos(store, evId);
   if (!store.participantes.some(p => p.eventoId === evId && Number(p.usuarioId) === uId)) throw new Error("Participe do evento primeiro.");
   return { evId, uId, evento };
 }
 
-function criarReceitaPiloto(eventoId, usuario, dados) {
+async function criarReceitaPiloto(eventoId, usuario, dados) {
   const store = carregarStoreEventos();
-  const { evId, uId, evento } = validarEntradaPiloto(store, eventoId, usuario.id);
+  const { evId, uId, evento } = await validarEntradaPiloto(store, eventoId, usuario.id);
   if (calcularFaseEvento(evento) !== "INSCRICOES") throw new Error("As inscrições não estão abertas.");
   const titulo = String(dados.titulo || "").trim().slice(0, 100);
   const descricao = String(dados.descricao || "").trim().slice(0, 400);
@@ -436,9 +460,9 @@ function criarReceitaPiloto(eventoId, usuario, dados) {
   return { sucesso: true, entradaId: id, mensagem: "Receita publicada no evento! Quando quiser, inscreva uma das suas receitas publicadas para concorrer na votação." };
 }
 
-function escolherReceitaOficial(eventoId, entradaId, usuarioId) {
+async function escolherReceitaOficial(eventoId, entradaId, usuarioId) {
   const store = carregarStoreEventos();
-  const { evId, uId, evento } = validarEntradaPiloto(store, eventoId, usuarioId);
+  const { evId, uId, evento } = await validarEntradaPiloto(store, eventoId, usuarioId);
   if (calcularFaseEvento(evento) !== "INSCRICOES") {
     throw new Error("A escolha da receita concorrente só pode ser feita durante o período de inscrições.");
   }
@@ -462,9 +486,9 @@ function escolherReceitaOficial(eventoId, entradaId, usuarioId) {
   return { sucesso: true, entradaId: alvo.id, mensagem: "Receita inscrita oficialmente para a votação!" };
 }
 
-function interagirReceitaPiloto(eventoId, entradaId, usuario, tipo, dados = {}) {
+async function interagirReceitaPiloto(eventoId, entradaId, usuario, tipo, dados = {}) {
   const store = carregarStoreEventos();
-  const { evId, uId } = validarEntradaPiloto(store, eventoId, usuario.id);
+  const { evId, uId } = await validarEntradaPiloto(store, eventoId, usuario.id);
   const entrada = store.entradas.find(e => e.id === Number(entradaId) && e.eventoId === evId && e.status === "APROVADA");
   if (!entrada) throw new Error("Receita não encontrada neste evento.");
   if (tipo === "comentario") {
@@ -502,7 +526,7 @@ function interagirReceitaPiloto(eventoId, entradaId, usuario, tipo, dados = {}) 
   return { sucesso: true };
 }
 
-function participarEvento(eventoId, usuarioId) {
+async function participarEvento(eventoId, usuarioId) {
   const store = carregarStoreEventos();
   const evId = Number(eventoId);
   const uId = Number(usuarioId);
@@ -513,12 +537,17 @@ function participarEvento(eventoId, usuarioId) {
   if (fase === "EM_BREVE") throw new Error("A participação neste evento ainda não começou.");
   if (fase === "ENCERRADO") throw new Error("Este evento já foi encerrado.");
 
-  let jaParticipava = store.participantes.some(
+  await carregarParticipantesPersistidos(store, evId);
+  const jaParticipava = store.participantes.some(
     p => p.eventoId === evId && Number(p.usuarioId) === uId
   );
+  await prisma.desafioParticipacao.upsert({
+    where: { desafioChave_usuarioId: { desafioChave: `${EVENTO_PARTICIPACAO_PREFIX}${evId}`, usuarioId: uId } },
+    update: {},
+    create: { desafioChave: `${EVENTO_PARTICIPACAO_PREFIX}${evId}`, usuarioId: uId }
+  });
   if (!jaParticipava) {
     store.participantes.push({ eventoId: evId, usuarioId: uId, createdAt: new Date().toISOString() });
-    salvarStoreEventos(store);
   }
 
   return {
@@ -544,6 +573,7 @@ async function inscreverReceitaOficial(eventoId, usuarioId, receitaId, dadosRece
 
   const evento = store.eventos.find(e => e.id === evId);
   if (!evento) throw new Error("Evento não encontrado.");
+  await carregarParticipantesPersistidos(store, evId);
 
   if (!store.participantes.some(
     p => p.eventoId === evId && Number(p.usuarioId) === uId
@@ -678,6 +708,7 @@ async function registrarVotoComunitario(eventoId, usuarioId, entradaId) {
 
   const evento = store.eventos.find(e => e.id === evId);
   if (!evento) throw new Error("Evento não encontrado.");
+  if (evento.temporario) await carregarParticipantesPersistidos(store, evId);
 
   if (evento.temporario && !store.participantes.some(
     p => p.eventoId === evId && Number(p.usuarioId) === uId

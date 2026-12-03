@@ -2571,7 +2571,8 @@ document.addEventListener('DOMContentLoaded', () => {
     button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Entrando...';
     try {
       await api.post(`/desafios/eventos/${currentEventId}/entrar`, {});
-      await loadSpecialEventsView(currentEventId);
+      const eventoAtualizado = await loadSpecialEventsView(currentEventId);
+      if (!eventoAtualizado?.participando) throw new Error('Não foi possível confirmar sua participação no evento. Tente novamente.');
       button.disabled = false;
       showEventJoinCelebration();
     } catch (error) {
@@ -2671,8 +2672,10 @@ document.addEventListener('DOMContentLoaded', () => {
       if (data.participando) data.feedPosts = (data.galeria || []).map(entry => ({ ...entry, oficial: Boolean(entry.oficial) })).sort((a, b) => new Date(b.inscritoEm || 0) - new Date(a.inscritoEm || 0));
       currentEventData = data;
       renderSpecialEvent(data);
+      return data;
     } catch (err) {
       console.error('Erro ao carregar evento especial:', err);
+      return null;
     }
   }
 

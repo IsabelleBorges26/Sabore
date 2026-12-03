@@ -21,7 +21,7 @@ const {
 const listar = async (req, res) => {
   try {
     const usuarioId = req.usuario?.id || null;
-    const eventos = listarEventos(usuarioId);
+    const eventos = await listarEventos(usuarioId);
     res.set("Cache-Control", "no-store");
     res.status(200).json(eventos);
   } catch (err) {
@@ -48,7 +48,7 @@ const detalhar = async (req, res) => {
 // POST /desafios/eventos/:id/entrar (participação no evento piloto)
 const entrar = async (req, res) => {
   try {
-    const resultado = participarEvento(req.params.id, req.usuario.id);
+    const resultado = await participarEvento(req.params.id, req.usuario.id);
     res.status(resultado.jaParticipava ? 200 : 201).json(resultado);
   } catch (err) {
     const status = err.message.includes("encerrado") || err.message.includes("começou") ? 403 : 400;
@@ -56,25 +56,25 @@ const entrar = async (req, res) => {
   }
 };
 
-const criarReceitaExclusiva = (req, res) => {
+const criarReceitaExclusiva = async (req, res) => {
   try {
-    res.status(201).json(criarReceitaPiloto(req.params.id, req.usuario, req.body || {}));
+    res.status(201).json(await criarReceitaPiloto(req.params.id, req.usuario, req.body || {}));
   } catch (err) {
     res.status(400).json({ erro: err.message });
   }
 };
 
-const escolherOficial = (req, res) => {
+const escolherOficial = async (req, res) => {
   try {
-    res.status(200).json(escolherReceitaOficial(req.params.id, req.params.entradaId, req.usuario.id));
+    res.status(200).json(await escolherReceitaOficial(req.params.id, req.params.entradaId, req.usuario.id));
   } catch (err) {
     res.status(400).json({ erro: err.message });
   }
 };
 
-const interagirReceitaExclusiva = (req, res) => {
+const interagirReceitaExclusiva = async (req, res) => {
   try {
-    res.status(200).json(interagirReceitaPiloto(req.params.id, req.params.entradaId, req.usuario, req.params.tipo, req.body || {}));
+    res.status(200).json(await interagirReceitaPiloto(req.params.id, req.params.entradaId, req.usuario, req.params.tipo, req.body || {}));
   } catch (err) {
     res.status(400).json({ erro: err.message });
   }
